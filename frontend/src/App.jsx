@@ -28,7 +28,7 @@ import AlternativeSubmissionForm from './pages/ihthisabi/AlternativeSubmissionFo
 import FormManagement from './pages/ihthisabi/FormManagement';
 import DynamicFormsAdmin from './pages/ihthisabi/DynamicFormsAdmin';
 import MekhalaNazimManagement from './pages/ihthisabi/MekhalaNazimManagement';
-import MekhalaNazimReports from './pages/ihthisabi/MekhalaNazimReports';
+import AssignedReports from './pages/ihthisabi/AssignedReports';
 import IhthisabiHelpDeskPage from './pages/ihthisabi/HelpDeskPage';
 
 // Members Application (Rukn / Karkun) — the third section, with its own DB,
@@ -184,6 +184,30 @@ const IhthisabiRoutes = () => {
           element={
             <ProtectedRoute allowedRoles={['rukn', 'admin', 'unitAdmin', 'districtAdmin']}>
               <SubmissionDetails />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reports"
+          element={
+            <ProtectedRoute allowedRoles={['rukn']}>
+              <AssignedReports view="list" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reports/:reportId"
+          element={
+            <ProtectedRoute allowedRoles={['rukn']}>
+              <AssignedReports view="form" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reports/submissions/:submissionId"
+          element={
+            <ProtectedRoute allowedRoles={['rukn']}>
+              <AssignedReports view="submission" />
             </ProtectedRoute>
           }
         />
@@ -349,6 +373,32 @@ const IhthisabiRoutes = () => {
             </ProtectedRoute>
           }
         />
+
+        {/* Unit Admin — reports the admin assigned to unit admins */}
+        <Route
+          path="/unitadmin/reports"
+          element={
+            <ProtectedRoute allowedRoles={['unitAdmin']}>
+              <AssignedReports view="list" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/unitadmin/reports/:reportId"
+          element={
+            <ProtectedRoute allowedRoles={['unitAdmin']}>
+              <AssignedReports view="form" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/unitadmin/reports/submissions/:submissionId"
+          element={
+            <ProtectedRoute allowedRoles={['unitAdmin']}>
+              <AssignedReports view="submission" />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/districtadmin"
           element={
@@ -451,7 +501,7 @@ const IhthisabiRoutes = () => {
           path="/mekhalanazim"
           element={
             <ProtectedRoute allowedRoles={['mekhalaNazim']}>
-              <MekhalaNazimReports view="list" />
+              <AssignedReports view="list" />
             </ProtectedRoute>
           }
         />
@@ -459,7 +509,7 @@ const IhthisabiRoutes = () => {
           path="/mekhalanazim/reports/:reportId"
           element={
             <ProtectedRoute allowedRoles={['mekhalaNazim']}>
-              <MekhalaNazimReports view="form" />
+              <AssignedReports view="form" />
             </ProtectedRoute>
           }
         />
@@ -467,7 +517,7 @@ const IhthisabiRoutes = () => {
           path="/mekhalanazim/submissions/:submissionId"
           element={
             <ProtectedRoute allowedRoles={['mekhalaNazim']}>
-              <MekhalaNazimReports view="submission" />
+              <AssignedReports view="submission" />
             </ProtectedRoute>
           }
         />

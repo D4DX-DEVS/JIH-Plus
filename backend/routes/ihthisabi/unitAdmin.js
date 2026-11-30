@@ -1745,9 +1745,11 @@ router.get('/my-submissions/:id', protect, async (req, res) => {
       });
     }
 
+    // Match by ruknId like the list does, so a quarter submitted under this
+    // person's Member role (shown as "Submitted" there) opens here too.
     const submission = await Submission.findOne({
       _id: req.params.id,
-      userId: req.user.userId
+      ...buildOwnerMatch(req.user.ruknId, req.user.userId)
     })
       .populate('userId', 'username name district area unit')
       .populate('submittedBy', 'username name district area unit')
@@ -1794,9 +1796,10 @@ router.put('/my-submissions/:id', protect, async (req, res) => {
     const { district, area, unit, ruknName, form, dynamicFormId, dynamicFormData } = req.body;
     const isDynamicSubmission = !!(dynamicFormId && dynamicFormData);
 
+    // Same owner match as the list and detail routes.
     const submission = await Submission.findOne({
       _id: req.params.id,
-      userId: req.user.userId
+      ...buildOwnerMatch(req.user.ruknId, req.user.userId)
     });
 
     if (!submission) {
@@ -1860,9 +1863,10 @@ router.delete('/my-submissions/:id', protect, async (req, res) => {
       });
     }
 
+    // Same owner match as the list and detail routes.
     const submission = await Submission.findOne({
       _id: req.params.id,
-      userId: req.user.userId
+      ...buildOwnerMatch(req.user.ruknId, req.user.userId)
     });
 
     if (!submission) {

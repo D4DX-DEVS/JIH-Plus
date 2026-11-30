@@ -8,6 +8,30 @@ import { FileText, ArrowLeft, Eye, Pencil, MessageSquare } from 'lucide-react'
 
 const BASE = '/ihthisabi/dynamic-reports'
 
+// Each submitter role reaches its assigned reports under its own portal prefix.
+const ROLE_PATHS = {
+  mekhalaNazim: {
+    list: '/ihthisabi/mekhalanazim',
+    form: (id) => `/ihthisabi/mekhalanazim/reports/${id}`,
+    submission: (id) => `/ihthisabi/mekhalanazim/submissions/${id}`
+  },
+  unitAdmin: {
+    list: '/ihthisabi/unitadmin/reports',
+    form: (id) => `/ihthisabi/unitadmin/reports/${id}`,
+    submission: (id) => `/ihthisabi/unitadmin/reports/submissions/${id}`
+  },
+  rukn: {
+    list: '/ihthisabi/reports',
+    form: (id) => `/ihthisabi/reports/${id}`,
+    submission: (id) => `/ihthisabi/reports/submissions/${id}`
+  }
+}
+
+const useReportPaths = () => {
+  const { user } = useAuth()
+  return ROLE_PATHS[user?.role] || ROLE_PATHS.mekhalaNazim
+}
+
 // A populated reportId comes back as an object; an unpopulated one as a raw id.
 const reportIdOf = (submission) => String(submission?.reportId?._id || submission?.reportId || '')
 
@@ -75,6 +99,9 @@ function BackLink({ onClick, children }) {
 function ReportsList() {
   const navigate = useNavigate()
   const { user } = useAuth()
+  const paths = useReportPaths()
+  // Members without a unit carry '-' as their unit.
+  const scope = user?.mekhalaName || (user?.unit !== '-' && user?.unit)
   const [reports, setReports] = useState([])
   const [mySubs, setMySubs] = useState([])
   const [loading, setLoading] = useState(true)
@@ -109,7 +136,7 @@ function ReportsList() {
         <div className="mb-2 hidden min-w-0 lg:mb-3 lg:block">
           <h1 className="ih-page-title">My Reports</h1>
           <p className="ih-page-subtitle">
-            {user?.mekhalaName ? `${user.mekhalaName} — ` : ''}reports assigned to you by the admin
+            {scope ? `${scope} — ` : ''}reports assigned to you by the admin
           </p>
         </div>
 
@@ -145,19 +172,19 @@ function ReportsList() {
                   <div className="flex w-full shrink-0 gap-2 sm:w-auto">
                     {status === 'submitted' ? (
                       <>
-                        <button onClick={() => navigate(`/ihthisabi/mekhalanazim/submissions/${sub._id}`)}
+                        <button onClick={() => navigate(paths.submission(sub._id))}
                           className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-violet-50 px-3.5 py-2 text-xs font-semibold text-violet-700 transition-colors hover:bg-violet-100 sm:flex-none sm:text-sm">
                           <Eye className="w-3.5 h-3.5" /> View
                         </button>
                         {!locked && (
-                          <button onClick={() => navigate(`/ihthisabi/mekhalanazim/reports/${r._id}`)}
+                          <button onClick={() => navigate(paths.form(r._id))}
                             className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 sm:flex-none sm:text-sm">
                             <Pencil className="w-3.5 h-3.5" /> Edit
                           </button>
                         )}
                       </>
                     ) : (
-                      <button onClick={() => navigate(`/ihthisabi/mekhalanazim/reports/${r._id}`)}
+                      <button onClick={() => navigate(paths.form(r._id))}
                         className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#161F2F] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1a2538] sm:flex-none sm:text-sm">
                         <FileText className="w-3.5 h-3.5" />
                         {status === 'draft' ? 'Continue draft' : 'Fill report'}
@@ -186,7 +213,7 @@ function ReportsList() {
                   </div>
                   <StatusBadge status={s.status} />
                   {s.status === 'submitted' && (
-                    <button onClick={() => navigate(`/ihthisabi/mekhalanazim/submissions/${s._id}`)}
+                    <button onClick={() => navigate(paths.submission(s._id))}
                       title="View" className="ih-action ih-action-view">
                       <Eye className="h-4 w-4" />
                     </button>
@@ -206,6 +233,7 @@ function ReportsList() {
 function ReportForm() {
   const { reportId } = useParams()
   const navigate = useNavigate()
+  const paths = useReportPaths()
 
   const [report, setReport] = useState(null)
   const [submission, setSubmission] = useState(null)
@@ -252,7 +280,7 @@ function ReportForm() {
         await api.post(`${BASE}/${reportId}/submit`, payload)
       }
       toast.success(status === 'draft' ? 'Draft saved' : 'Report submitted')
-      if (status !== 'draft') navigate('/ihthisabi/mekhalanazim')
+      if (status !== 'draft') navigate(paths.list)
     } catch (err) {
       toast.error(err.response?.data?.message || 'Save failed')
     } finally {
@@ -279,7 +307,7 @@ function ReportForm() {
   return (
     <div className="ih-screen bg-gray-50">
       <div className="ih-page-shell max-w-3xl">
-        <BackLink onClick={() => navigate('/ihthisabi/mekhalanazim')}>Back to Reports</BackLink>
+        <BackLink onClick={() => navigate(paths.list)}>Back to Reports</BackLink>
 
         <div className="ih-surface p-4 sm:p-6 mb-3">
           <div className="flex items-start justify-between gap-2">
@@ -317,6 +345,7 @@ function ReportForm() {
 function SubmissionView() {
   const { submissionId } = useParams()
   const navigate = useNavigate()
+  const paths = useReportPaths()
   const [submission, setSubmission] = useState(null)
   const [loading, setLoading] = useState(true)
 
@@ -356,7 +385,7 @@ function SubmissionView() {
   return (
     <div className="ih-screen bg-gray-50">
       <div className="ih-page-shell max-w-3xl">
-        <BackLink onClick={() => navigate('/ihthisabi/mekhalanazim')}>Back to Reports</BackLink>
+        <BackLink onClick={() => navigate(paths.list)}>Back to Reports</BackLink>
 
         <div className="ih-surface p-4 sm:p-6 mb-3">
           <div className="flex items-start justify-between gap-2">
@@ -371,7 +400,7 @@ function SubmissionView() {
             <StatusBadge status={submission.status} />
           </div>
           {!locked && submission.status === 'submitted' && (
-            <button onClick={() => navigate(`/ihthisabi/mekhalanazim/reports/${reportIdOf(submission)}`)}
+            <button onClick={() => navigate(paths.form(reportIdOf(submission)))}
               className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 sm:text-sm">
               <Pencil className="w-3.5 h-3.5" /> Edit Submission
             </button>
@@ -424,10 +453,10 @@ function SubmissionView() {
 
 // ── Entry point ───────────────────────────────────────────────────────────────
 
-const MekhalaNazimReports = ({ view = 'list' }) => {
+const AssignedReports = ({ view = 'list' }) => {
   if (view === 'form') return <ReportForm />
   if (view === 'submission') return <SubmissionView />
   return <ReportsList />
 }
 
-export default MekhalaNazimReports
+export default AssignedReports
