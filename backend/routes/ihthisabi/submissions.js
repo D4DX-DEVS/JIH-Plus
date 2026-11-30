@@ -8,6 +8,15 @@ const { migrateStaticToDynamic } = require('../../utils/staticToDynamicMigration
 const { validate, schemas, validateQuery } = require('../../middlewares/ihthisabi/validation');
 const { buildPaginationMeta } = require('../../utils/pagination');
 const { buildOwnerMatch } = require('../../utils/submissionOwnerMatch');
+
+// Same rule as buildOwnerMatch: the person's RUKN ID owns a submission made under
+// any of their roles. `userId` may be populated, or null when it points at another
+// role's account (e.g. a UnitAdmin), so fall back to it only when present.
+const isOwner = (submission, user) => {
+  if (user.ruknId && submission.ruknId === user.ruknId) return true;
+  const ownerId = submission.userId?._id || submission.userId;
+  return Boolean(ownerId) && ownerId.toString() === user._id.toString();
+};
 const { 
   getAvailableSubmissionQuarter, 
   validateSubmissionQuarter,
@@ -366,7 +375,7 @@ router.get('/:id', protect, async (req, res) => {
     }
 
     // Check if user can access this submission
-    if (req.user.role === 'rukn' && submission.userId._id.toString() !== req.user._id.toString()) {
+    if (req.user.role === 'rukn' && !isOwner(submission, req.user)) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to access this submission'
@@ -466,7 +475,7 @@ router.put('/:id', protect, authorize('rukn'), validateSubmissionMiddleware, asy
     }
 
     // Check if user owns this submission
-    if (submission.userId.toString() !== req.user._id.toString()) {
+    if (!isOwner(submission, req.user)) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to update this submission'
@@ -537,7 +546,7 @@ router.delete('/:id', protect, authorize('rukn'), async (req, res) => {
     }
 
     // Check if user can delete this submission
-    if (submission.userId.toString() !== req.user._id.toString()) {
+    if (!isOwner(submission, req.user)) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to delete this submission'
