@@ -131,8 +131,8 @@ export default function DynamicFormRenderer({
   };
 
   const isFieldRequired = (field) => {
-    // An accept (terms) tick box is always required.
-    if (field.required || field.type === 'accept') return true;
+    // An accept (terms) tick box, and a confirm answer, are always required.
+    if (field.required || field.type === 'accept' || field.type === 'confirm') return true;
     const cl = field.conditionalLogic;
     if (!cl || !cl.field) return false;
     const result = evaluateCondition(cl, formData);
@@ -178,7 +178,7 @@ export default function DynamicFormRenderer({
         const empty = val === undefined || val === '' || val === null || (Array.isArray(val) && val.length === 0);
         if (empty) {
           newErrors[`field_${field.id}`] = field.validation?.customMessage
-            || (field.type === 'accept' ? 'Please tick this box to continue' : 'This field is required');
+            || (['accept', 'confirm'].includes(field.type) ? 'Please tick this box to continue' : 'This field is required');
           return;
         }
       }
@@ -383,7 +383,7 @@ export default function DynamicFormRenderer({
             <div key={field.id} data-form-field-key={errorKey} tabIndex={-1} className={widthClass}>
               <label
                 id={labelId}
-                htmlFor={['row', 'radio', 'checkbox', 'multiselect', 'yesno'].includes(field.type) ? undefined : controlId}
+                htmlFor={['row', 'radio', 'checkbox', 'multiselect', 'yesno', 'confirm'].includes(field.type) ? undefined : controlId}
                 data-fr="field-label"
                 className="mb-1 block text-sm font-semibold leading-snug text-gray-800"
               >

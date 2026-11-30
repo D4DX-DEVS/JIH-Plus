@@ -207,14 +207,52 @@ async function loadContext(id, user) {
 
 // ─── Listing ─────────────────────────────────────────────────────────────────
 
+// `stage` value for applications that have left the workflow (no current stage).
+const NO_STAGE = '_done';
+
+// List orderings. `_id` breaks ties so pages never repeat or skip a row.
+const LIST_SORTS = {
+  newest: { submittedAt: -1, _id: -1 },
+  oldest: { submittedAt: 1, _id: 1 },
+  updated: { updatedAt: -1, _id: -1 },
+  stale: { updatedAt: 1, _id: 1 },
+  name: { applicantName: 1, _id: -1 },
+  name_desc: { applicantName: -1, _id: -1 },
+  unit: { 'scope.unit': 1, submittedAt: -1, _id: -1 },
+  unit_desc: { 'scope.unit': -1, submittedAt: -1, _id: -1 }
+};
+// Text orderings ignore case so "abdul" and "Abdul" sort together.
+const TEXT_SORTS = new Set(['name', 'name_desc', 'unit', 'unit_desc']);
+
+const asDate = (value) => {
+  const d = value ? new Date(String(value)) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : null;
+};
+
 /** GET / — applications the caller may see */
 router.get('/', async (req, res) => {
   try {
-    const { formType, status, stage, search, mine, origin, country, page = 1, limit = 25 } = req.query;
+    const {
+      formType, status, stage, search, mine, origin, country, district, area, unit,
+      submittedFrom, submittedTo, sort, page = 1, limit = 25
+    } = req.query;
     const query = { ...scopeQuery(req.user) };
+    // Location and stage filters go in $and, never onto the scope keys above:
+    // writing `scope.district` there would replace the caller's own scope
+    // restriction instead of narrowing inside it.
+    const and = [];
     if (formType) query.formType = formType;
     if (status) query.status = status;
-    if (stage) query.currentStageKey = stage;
+    if (stage === NO_STAGE) and.push({ currentStageKey: { $in: ['', null] } });
+    else if (stage) and.push({ currentStageKey: String(stage) });
+    if (district) and.push({ 'scope.district': String(district) });
+    if (area) and.push({ 'scope.area': String(area) });
+    if (unit) and.push({ 'scope.unit': String(unit) });
+    const from = asDate(submittedFrom);
+    const to = asDate(submittedTo);
+    if (from || to) {
+      and.push({ submittedAt: { ...(from && { $gte: from }), ...(to && { $lt: to }) } });
+    }
     // Where the form was filled from; 'none' finds applications from before the question.
     if (origin === 'none') query['origin.region'] = { $in: ['', null] };
     else if (ORIGIN_REGIONS[origin]) query['origin.region'] = origin;
@@ -239,15 +277,19 @@ router.get('/', async (req, res) => {
         query.status = req.user.isSuperAdmin ? { $ne: 'rejected' } : { $nin: ['approved', 'rejected'] };
       }
     }
+    if (and.length) query.$and = and;
 
+    const sortKey = LIST_SORTS[sort] ? sort : 'newest';
     const skip = (Number(page) - 1) * Number(limit);
+    const cursor = Application.find(query)
+      .select('-formData -roleData -comments')
+      .sort(LIST_SORTS[sortKey])
+      .skip(skip)
+      .limit(Number(limit));
+    if (TEXT_SORTS.has(sortKey)) cursor.collation({ locale: 'en', strength: 2 });
+
     const [applications, total] = await Promise.all([
-      Application.find(query)
-        .select('-formData -roleData -comments')
-        .sort({ submittedAt: -1 })
-        .skip(skip)
-        .limit(Number(limit))
-        .lean(),
+      cursor.lean(),
       Application.countDocuments(query)
     ]);
 
@@ -287,6 +329,7 @@ router.get('/:id', async (req, res) => {
 
     // Earlier roles' comment pages follow the same upward-only rule as comments.
     const view = reviewerView(template, {
+      viewerRoleKey: roleKeyOf(req.user),
       editableRoleKeys: editable,
       actedRoleKeys: actedRoleKeys(application).filter(visibility.canSeeRole)
     });

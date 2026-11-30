@@ -45,8 +45,11 @@ export default function FieldEditor({
 
   const isLayout = isLayoutField(field);
   // An accept (terms) tick box is always required: the form cannot move on
-  // until it is ticked, whatever the Required setting says.
+  // until it is ticked, whatever the Required setting says. So is a confirm
+  // field — a question whose one answer must be ticked.
   const isAccept = field.type === 'accept';
+  const isConfirm = field.type === 'confirm';
+  const alwaysRequired = isAccept || isConfirm;
 
   return (
     <div
@@ -91,13 +94,13 @@ export default function FieldEditor({
         )}
         {!isLayout && (
           <label
-            title={isAccept ? 'An accept field must always be ticked' : 'The form cannot be submitted until this field is filled'}
+            title={alwaysRequired ? 'This field must always be ticked' : 'The form cannot be submitted until this field is filled'}
             className="flex min-h-[44px] sm:min-h-0 items-center gap-1 text-xs text-gray-500 flex-shrink-0"
           >
             <input
               type="checkbox"
-              checked={isAccept || field.required || false}
-              disabled={isAccept}
+              checked={alwaysRequired || field.required || false}
+              disabled={alwaysRequired}
               onChange={e => update('required', e.target.checked)}
               className="rounded"
             />
@@ -187,7 +190,19 @@ export default function FieldEditor({
                   </p>
                 </div>
               )}
-              {!isLayout && !isAccept && (
+              {isConfirm && (
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Answer text (the one option the applicant ticks)</label>
+                  <input
+                    type="text"
+                    value={field.options?.[0] || ''}
+                    onChange={e => update('options', [e.target.value])}
+                    placeholder="Yes"
+                    className="w-full border border-gray-300 rounded px-2 py-1 text-base sm:text-sm outline-none focus:ring-1 focus:ring-blue-400"
+                  />
+                </div>
+              )}
+              {!isLayout && !alwaysRequired && (
                 <div>
                   <label className="block text-xs text-gray-500 mb-1">Placeholder</label>
                   <input

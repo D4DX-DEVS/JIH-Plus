@@ -3,10 +3,11 @@
  * Mounted at /api/members/forms
  *
  * One template per application type is published at a time. A template stays
- * fully editable — published or not — until applications reference it; from then
- * on its structure is frozen (clone to a draft to change it). Applications keep
- * pointing at the template version they were filled against, so old submissions
- * always render with the questions their applicant actually answered.
+ * fully editable — published or not, with or without applications. Applications
+ * keep pointing at their template and store answers keyed field_<id>, so a field
+ * added later shows as not filled on earlier submissions and a removed field
+ * stops showing (its answer stays in the record). Field ids are never reused —
+ * see `lastFieldId` on the model.
  */
 
 const express = require('express');
@@ -16,7 +17,7 @@ const FormTemplate = require('../../models/members/FormTemplate');
 const Application = require('../../models/members/Application');
 const Role = require('../../models/members/Role');
 const { protect, requireSuperAdmin } = require('../../middlewares/members/auth');
-const { flattenFields } = require('../../utils/members/formAccess');
+const { flattenFields, instructionsFor } = require('../../utils/members/formAccess');
 
 const CHOICE_FIELD_TYPES = ['select', 'dropdown', 'radio', 'checkbox', 'multiselect'];
 const LAYOUT_FIELD_TYPES = ['title', 'subtitle', 'note', 'html'];
@@ -86,7 +87,43 @@ function validateTemplatePayload(body, { publishing, roleKeys }) {
   if (publishing && applicantFieldCount === 0) {
     return 'Add at least one applicant field before publishing';
   }
+
+  if (body.instructions !== undefined && !Array.isArray(body.instructions)) return 'instructions must be an array';
+  for (const [index, item] of (body.instructions || []).entries()) {
+    const which = `Instruction ${index + 1}`;
+    if (!String(item?.text || '').trim()) return `${which} has no text`;
+    if (item.audience === 'role') {
+      if (!item.roleKey) return `${which} is for a role but names none`;
+      if (!roleKeys.has(item.roleKey)) return `${which} names unknown role "${item.roleKey}"`;
+    } else if (item.audience !== 'applicant') {
+      return `${which} needs an audience`;
+    }
+  }
   return null;
+}
+
+/** Instructions as stored: only the known keys, trimmed. */
+const cleanInstructions = (list) => (list || []).map(item => ({
+  audience: item.audience,
+  roleKey: item.audience === 'role' ? item.roleKey : '',
+  text: String(item.text).trim()
+}));
+
+/** A template as `user` may receive it: anyone but the super admin sees only their own role's instructions. */
+function visibleTo(user, template) {
+  if (user?.isSuperAdmin) return template;
+  return { ...template, instructions: instructionsFor(template, user?.role?.key) };
+}
+
+/** Highest field id across the given pages (0 when there are none). */
+function maxFieldId(pages) {
+  let max = 0;
+  for (const page of pages || []) {
+    for (const field of page.fields || []) {
+      if (Number.isInteger(field.id) && field.id > max) max = field.id;
+    }
+  }
+  return max;
 }
 
 async function activeRoleKeys() {
@@ -108,7 +145,7 @@ router.get('/', async (req, res) => {
     if (state === 'draft') query.isPublished = { $ne: true };
 
     const cursor = FormTemplate.find(query)
-      .select('-pages')
+      .select('-pages -instructions')
       .sort({ formType: 1, isPublished: -1, updatedAt: -1 });
     if (limit) {
       cursor.skip((Number(page) - 1) * Number(limit)).limit(Number(limit));
@@ -142,7 +179,7 @@ router.get('/published/:formType', async (req, res) => {
     if (!template) {
       return res.status(404).json({ success: false, message: 'No published form for this application type yet' });
     }
-    res.json({ success: true, template });
+    res.json({ success: true, template: visibleTo(req.user, template) });
   } catch (error) {
     console.error('Members published form error:', error);
     res.status(500).json({ success: false, message: 'Failed to load form' });
@@ -156,7 +193,7 @@ router.get('/:id', async (req, res) => {
     if (!template) return res.status(404).json({ success: false, message: 'Form not found' });
 
     const usageCount = await Application.countDocuments({ formTemplateId: template._id });
-    res.json({ success: true, template, usageCount });
+    res.json({ success: true, template: visibleTo(req.user, template), usageCount });
   } catch (error) {
     console.error('Members get form error:', error);
     res.status(500).json({ success: false, message: 'Failed to load form' });
@@ -175,6 +212,8 @@ router.post('/', requireSuperAdmin, async (req, res) => {
       title: req.body.title,
       description: req.body.description || '',
       pages: req.body.pages || [],
+      instructions: cleanInstructions(req.body.instructions),
+      lastFieldId: maxFieldId(req.body.pages),
       isPublished: false,
       createdBy: req.user.isSuperAdmin ? null : req.user._id,
       updatedBy: req.user.isSuperAdmin ? null : req.user._id
@@ -187,29 +226,20 @@ router.post('/', requireSuperAdmin, async (req, res) => {
   }
 });
 
-/** PUT /:id — edit a template (drafts and published forms alike).
- * Mirrors the ihthisabi report builder: once applications have been submitted
- * against a template its structure is frozen — only title and description may
- * change — so old submissions always render the questions they answered. */
+/** PUT /:id — edit a template (drafts and published forms alike), including
+ * its structure after applications have been submitted against it. */
 router.put('/:id', requireSuperAdmin, async (req, res) => {
   try {
     const template = await FormTemplate.findById(req.params.id);
     if (!template) return res.status(404).json({ success: false, message: 'Form not found' });
-
-    const hasApplications = await Application.exists({ formTemplateId: template._id });
-    if (hasApplications && req.body.pages !== undefined) {
-      return res.status(409).json({
-        success: false,
-        message: 'This form already has applications; its structure cannot be edited. Clone it to a new draft instead.'
-      });
-    }
 
     const roleKeys = await activeRoleKeys();
     const error = validateTemplatePayload(
       {
         ...req.body,
         formType: req.body.formType || template.formType,
-        pages: req.body.pages !== undefined ? req.body.pages : template.pages
+        pages: req.body.pages !== undefined ? req.body.pages : template.pages,
+        instructions: req.body.instructions !== undefined ? req.body.instructions : template.instructions
       },
       // A live form must stay publishable after the edit.
       { publishing: template.isPublished, roleKeys }
@@ -218,7 +248,17 @@ router.put('/:id', requireSuperAdmin, async (req, res) => {
 
     if (req.body.title !== undefined) template.title = req.body.title;
     if (req.body.description !== undefined) template.description = req.body.description;
-    if (req.body.pages !== undefined) template.pages = req.body.pages;
+    if (req.body.pages !== undefined) {
+      // Count the outgoing pages too: templates saved before lastFieldId existed
+      // start from 0, and their current ids are the ones answers are keyed by.
+      template.lastFieldId = Math.max(
+        template.lastFieldId || 0,
+        maxFieldId(template.pages),
+        maxFieldId(req.body.pages)
+      );
+      template.pages = req.body.pages;
+    }
+    if (req.body.instructions !== undefined) template.instructions = cleanInstructions(req.body.instructions);
     template.updatedBy = req.user.isSuperAdmin ? null : req.user._id;
 
     await template.save();
@@ -292,6 +332,7 @@ router.post('/:id/clone', requireSuperAdmin, async (req, res) => {
       title: req.body?.title || `${source.title} (copy)`,
       description: source.description,
       pages: source.pages,
+      instructions: cleanInstructions(source.instructions),
       version: source.version,
       isPublished: false,
       createdBy: req.user.isSuperAdmin ? null : req.user._id

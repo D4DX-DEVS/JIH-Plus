@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Globe2, Lock, MapPin, PencilLine, ShieldCheck, User } from 'lucide-react'
 import { applicantApi, apiError, APPLICANT_TOKEN_KEY } from '../../utils/members/api'
 import DynamicFormRenderer from '../../components/reportRenderer/DynamicFormRenderer'
+import FormInstructions from '../../components/members/FormInstructions'
 import { Button, Field, Input, PasswordInput } from '../../components/members/ui'
 import AuthLayout from '../../components/members/AuthLayout'
 import BrandLogo from '../../components/branding/BrandLogo'
@@ -308,6 +309,8 @@ export default function ApplicantAccessPage() {
             </div>
           </div>
         )}
+        {/* Only the applicant's instructions reach this page; the server drops the rest. */}
+        <FormInstructions instructions={template.instructions} className="mx-auto mb-3 max-w-3xl" />
         <div className="mbr-card mbr-form mx-auto max-w-3xl p-4 shadow-[0_8px_32px_rgba(11,20,48,0.08)] sm:p-6">
           <DynamicFormRenderer
             report={template}

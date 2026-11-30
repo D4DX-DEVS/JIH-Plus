@@ -12,6 +12,15 @@ const { pageSchema } = require('./formSchemas');
 
 const FORM_TYPES = ['rukn', 'karkoon'];
 
+// Guidance shown to one audience only: the applicant on their form, or the
+// accounts holding one role on the application page. Filtered server-side by
+// utils/members/formAccess.js#instructionsFor before any template leaves the API.
+const instructionSchema = new mongoose.Schema({
+  audience: { type: String, enum: ['applicant', 'role'], default: 'applicant' },
+  roleKey: { type: String, default: '' },
+  text: { type: String, default: '', maxlength: 5000 }
+});
+
 const formTemplateSchema = new mongoose.Schema({
   formType: {
     type: String,
@@ -31,6 +40,14 @@ const formTemplateSchema = new mongoose.Schema({
     maxlength: 2000
   },
   pages: [pageSchema],
+  instructions: [instructionSchema],
+  // Highest field id this template has ever used. Answers are keyed field_<id>,
+  // so a deleted field's id must never be handed to a new field — submitted
+  // applications would show their old answer under the new question.
+  lastFieldId: {
+    type: Number,
+    default: 0
+  },
   version: {
     type: Number,
     default: 1

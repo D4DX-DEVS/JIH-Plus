@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { ArrowLeft, Eye, Globe, Lock, Plus, Save, Trash2 } from 'lucide-react'
+import { ArrowLeft, Eye, Globe, Info, Plus, Save, Trash2 } from 'lucide-react'
 import { api, apiError } from '../../utils/members/api'
 import FieldCanvas from '../../components/reportBuilder/FieldCanvas'
 import FieldTypeSelector from '../../components/reportBuilder/FieldTypeSelector'
 import FormPreview from '../../components/members/FormPreview'
 import {
-  Button, Card, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner
+  Button, Card, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Textarea
 } from '../../components/members/ui'
 import { cx } from '../../utils/members/format'
 
@@ -43,6 +43,8 @@ export default function FormBuilderPage() {
 
   const [meta, setMeta] = useState({ formType: 'rukn', title: '', description: '' })
   const [pages, setPages] = useState([makeNewPage(0)])
+  // Guidance for one audience each: { audience: 'applicant' | 'role', roleKey, text }.
+  const [instructions, setInstructions] = useState([])
   const [roles, setRoles] = useState([])
   const [activePage, setActivePage] = useState(0)
   const [clipboard, setClipboard] = useState(null)
@@ -56,10 +58,6 @@ export default function FormBuilderPage() {
   const [dirty, setDirty] = useState(false)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const restoringHistory = useRef(false)
-
-  // Once applications exist against this template its structure is frozen —
-  // only the title and description can still change.
-  const structureLocked = usageCount > 0
 
   useEffect(() => {
     api.get('/admin/roles')
@@ -81,10 +79,13 @@ export default function FormBuilderPage() {
         setUsageCount(data.usageCount || 0)
         const loaded = template.pages?.length ? template.pages : [makeNewPage(0)]
         setPages(loaded)
+        setInstructions(template.instructions || [])
         setDirty(false)
-        // Continue ids above whatever the saved form already used.
+        // Continue ids above whatever the form has ever used — including fields
+        // since deleted, whose answers submitted applications still hold.
         const maxId = Math.max(
           0,
+          template.lastFieldId || 0,
           ...loaded.map(p => p.id || 0),
           ...loaded.flatMap(p => (p.fields || []).map(f => f.id || 0))
         )
@@ -155,6 +156,21 @@ export default function FormBuilderPage() {
   // page mid-edit can be confirmed instead of silently discarding work.
   const updatePages = (updater) => { setDirty(true); setPages(updater) }
   const updateMeta = (patch) => { setDirty(true); setMeta(prev => ({ ...prev, ...patch })) }
+  const updateInstruction = (index, patch) => {
+    setDirty(true)
+    setInstructions(prev => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)))
+  }
+  const addInstruction = () => {
+    setDirty(true)
+    setInstructions(prev => [...prev, { audience: 'applicant', roleKey: '', text: '' }])
+  }
+  const removeInstruction = (index) => {
+    setDirty(true)
+    setInstructions(prev => prev.filter((_, i) => i !== index))
+  }
+  const audienceLabel = (item) => (item.audience === 'applicant'
+    ? 'Applicant'
+    : roles.find(r => r.key === item.roleKey)?.name || item.roleKey)
 
   const addField = (type) => {
     updatePages(prev => prev.map((p, pi) =>
@@ -183,13 +199,13 @@ export default function FormBuilderPage() {
     setActivePage(a => (a >= i && a > 0 ? a - 1 : a))
   }
 
-  const payload = useCallback(() => {
-    const body = { formType: meta.formType, title: meta.title, description: meta.description }
-    // The server rejects structural edits once applications exist, so leave the
-    // frozen pages out entirely and only send the still-editable metadata.
-    if (!structureLocked) body.pages = pages.map((p, i) => ({ ...p, order: i }))
-    return body
-  }, [meta, pages, structureLocked])
+  const payload = useCallback(() => ({
+    formType: meta.formType,
+    title: meta.title,
+    description: meta.description,
+    pages: pages.map((p, i) => ({ ...p, order: i })),
+    instructions: instructions.map(({ audience, roleKey, text }) => ({ audience, roleKey, text }))
+  }), [meta, pages, instructions])
 
   const save = async () => {
     if (!meta.title.trim()) return toast.error('Give the form a title first')
@@ -275,16 +291,16 @@ export default function FormBuilderPage() {
         }
       />
 
-      {published && !structureLocked && (
+      {published && (
         <Notice tone="success" icon={Globe} className="mb-3 sm:mb-4">
           This form is live. Changes you save here update the published form immediately.
         </Notice>
       )}
-      {structureLocked && (
-        <Notice tone="warning" icon={Lock} className="mb-3 sm:mb-4">
+      {usageCount > 0 && (
+        <Notice tone="info" icon={Info} className="mb-3 sm:mb-4">
           {usageCount} application{usageCount === 1 ? ' has' : 's have'} been submitted against this
-          form, so its structure is locked — only the title and description can be changed. Clone it
-          from the forms list to restructure.
+          form. Questions you add will show as not filled on {usageCount === 1 ? 'it' : 'them'}, and
+          questions you remove will no longer show.
         </Notice>
       )}
 
@@ -322,6 +338,69 @@ export default function FormBuilderPage() {
       </Card>
 
       <Card as="section" className="mb-3 overflow-hidden sm:mb-4">
+        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-royal-50 text-xs font-bold text-royal-700">2</span>
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-semibold leading-snug text-ink">Instructions</h2>
+              <p className="text-xs leading-snug text-slate-500">Each one is shown only to the audience you pick.</p>
+            </div>
+          </div>
+          <Button variant="soft" size="sm" onClick={addInstruction} className="shrink-0">
+            <Plus size={14} /> Add<span className="hidden sm:inline"> instruction</span>
+          </Button>
+        </div>
+        {instructions.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-slate-500 sm:px-5">
+            No instructions yet. Add one to guide the applicant, or the admins of one role while they review.
+          </p>
+        ) : (
+          <div className="divide-y divide-line">
+            {instructions.map((item, index) => {
+              const value = item.audience === 'role' ? `role:${item.roleKey}` : 'applicant'
+              const unknownRole = item.audience === 'role' && item.roleKey && !roles.some(r => r.key === item.roleKey)
+              return (
+                <div key={index} className="grid gap-3 px-4 py-4 sm:grid-cols-[14rem_minmax(0,1fr)_auto] sm:items-start sm:px-5">
+                  <Field label="Show to">
+                    <Select
+                      value={value}
+                      onChange={e => {
+                        const v = e.target.value
+                        updateInstruction(index, v === 'applicant'
+                          ? { audience: 'applicant', roleKey: '' }
+                          : { audience: 'role', roleKey: v.slice('role:'.length) })
+                      }}
+                    >
+                      <option value="applicant">Applicant</option>
+                      {roles.map(r => <option key={r.key} value={`role:${r.key}`}>{r.name}</option>)}
+                      {unknownRole && <option value={value}>{item.roleKey} (inactive role)</option>}
+                    </Select>
+                  </Field>
+                  <Field label="Instruction">
+                    <Textarea
+                      rows={3}
+                      value={item.text}
+                      onChange={e => updateInstruction(index, { text: e.target.value })}
+                      placeholder={item.audience === 'applicant'
+                        ? 'What the applicant should know before filling the form'
+                        : `What ${audienceLabel(item)} should check while reviewing`}
+                    />
+                  </Field>
+                  <IconButton
+                    icon={Trash2}
+                    label={`Remove instruction ${index + 1}`}
+                    tone="danger"
+                    onClick={() => removeInstruction(index)}
+                    className="justify-self-end sm:mt-6"
+                  />
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </Card>
+
+      <Card as="section" className="mb-3 overflow-hidden sm:mb-4">
         {/* Page switcher: scrolls sideways on phones instead of wrapping */}
         <div className="border-b border-line bg-mist/60 px-3 py-2.5 sm:px-4">
           <div className="mbr-scroll-x items-center gap-2">
@@ -351,7 +430,7 @@ export default function FormBuilderPage() {
                       </span>
                     )}
                   </button>
-                  {pages.length > 1 && !structureLocked && (
+                  {pages.length > 1 && (
                     <IconButton
                       icon={Trash2}
                       label={`Remove ${page.title || `page ${i + 1}`}`}
@@ -364,33 +443,29 @@ export default function FormBuilderPage() {
                 </div>
               )
             })}
-            {!structureLocked && (
-              <Button variant="soft" size="sm" onClick={addPage} className="shrink-0">
-                <Plus size={14} /> Add page
-              </Button>
-            )}
+            <Button variant="soft" size="sm" onClick={addPage} className="shrink-0">
+              <Plus size={14} /> Add page
+            </Button>
           </div>
         </div>
 
-        <div className={structureLocked ? 'pointer-events-none opacity-60' : ''}>
-          <FieldCanvas
-            pages={pages}
-            pageIndex={activePage}
-            allFields={allFields}
-            onPagesChange={updatePages}
-            onAddField={() => setShowFieldSelector(true)}
-            clipboard={clipboard}
-            copiedFieldId={copiedFieldId}
-            onCopyField={(field) => { setClipboard(JSON.parse(JSON.stringify(field))); setCopiedFieldId(field.id) }}
-            onDuplicateField={(index) => {
-              const source = (pages[activePage]?.fields || [])[index]
-              if (source) insertField(activePage, index + 1, cloneField(source))
-            }}
-            onPasteField={(index) => { if (clipboard) insertField(activePage, index, cloneField(clipboard)) }}
-            onClearClipboard={() => { setClipboard(null); setCopiedFieldId(null) }}
-            roleOptions={roles}
-          />
-        </div>
+        <FieldCanvas
+          pages={pages}
+          pageIndex={activePage}
+          allFields={allFields}
+          onPagesChange={updatePages}
+          onAddField={() => setShowFieldSelector(true)}
+          clipboard={clipboard}
+          copiedFieldId={copiedFieldId}
+          onCopyField={(field) => { setClipboard(JSON.parse(JSON.stringify(field))); setCopiedFieldId(field.id) }}
+          onDuplicateField={(index) => {
+            const source = (pages[activePage]?.fields || [])[index]
+            if (source) insertField(activePage, index + 1, cloneField(source))
+          }}
+          onPasteField={(index) => { if (clipboard) insertField(activePage, index, cloneField(clipboard)) }}
+          onClearClipboard={() => { setClipboard(null); setCopiedFieldId(null) }}
+          roleOptions={roles}
+        />
       </Card>
 
       {/* Save bar: floats above the phone bottom nav, stays in view while editing */}
@@ -421,7 +496,11 @@ export default function FormBuilderPage() {
       )}
 
       {preview && (
-        <FormPreview template={{ ...meta, pages }} mode={preview} onClose={() => setPreview(null)} />
+        <FormPreview
+          template={{ ...meta, pages, instructions: instructions.map(item => ({ ...item, label: audienceLabel(item) })) }}
+          mode={preview}
+          onClose={() => setPreview(null)}
+        />
       )}
 
       <Modal
