@@ -11,7 +11,7 @@ const fieldSchema = new mongoose.Schema({
         enum: [
             'text', 'email', 'phone', 'number', 'date', 'datetime', 'time',
             'textarea', 'password', 'url', 'file',
-            'select', 'dropdown', 'radio', 'checkbox', 'multiselect', 'yesno', 'accept', 'masterdata',
+            'select', 'dropdown', 'radio', 'checkbox', 'multiselect', 'yesno', 'accept', 'confirm', 'masterdata',
             'title', 'subtitle', 'note', 'html', 'group', 'page', 'row', 'column'
         ]
     },

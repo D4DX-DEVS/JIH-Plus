@@ -8,6 +8,7 @@ import {
 import { api, apiError } from '../../utils/members/api'
 import { useAuth } from '../../contexts/members/AuthContext'
 import FieldRenderer from '../../components/reportRenderer/FieldRenderer'
+import FormInstructions from '../../components/members/FormInstructions'
 import { fieldWidthClass } from '../../utils/fieldWidth'
 import { isLayoutField } from '../../utils/formFieldTypes'
 import {
@@ -74,7 +75,7 @@ const DECISION_ACTIONS = [
 // uploads and layout fields keep the shared renderer.
 const TEXT_VIEW_TYPES = new Set([
   'text', 'number', 'phone', 'email', 'url', 'textarea', 'select', 'dropdown',
-  'radio', 'yesno', 'date', 'time', 'datetime', 'checkbox', 'multiselect', 'accept', 'masterdata'
+  'radio', 'yesno', 'date', 'time', 'datetime', 'checkbox', 'multiselect', 'accept', 'confirm', 'masterdata'
 ])
 
 const HISTORY_LOOK = {
@@ -238,7 +239,7 @@ function DetailSkeleton() {
 export default function ApplicationDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { isSuperAdmin } = useAuth()
+  const { user, isSuperAdmin } = useAuth()
 
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -619,6 +620,13 @@ export default function ApplicationDetailPage() {
           )}
         </Card>
       )}
+
+      {/* The server sends only the instructions written for this viewer's role. */}
+      <FormInstructions
+        instructions={template.instructions}
+        title={user?.role?.name ? `Instructions for ${user.role.name}` : 'Instructions'}
+        className="mb-3 sm:mb-4"
+      />
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-5">
         {/* ── Form content ───────────────────────────────────────────── */}

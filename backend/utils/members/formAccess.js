@@ -53,8 +53,21 @@ function roleFieldKeys(template, roleKeys) {
 }
 
 /**
+ * The instructions one viewer may read. `viewer` is 'applicant' or a role key;
+ * anything else (no role) gets none. Every template sent to a non-super-admin
+ * must pass through this, so one role never sees another's guidance.
+ */
+function instructionsFor(template, viewer) {
+  if (!viewer) return [];
+  return (template?.instructions || []).filter(i => (viewer === 'applicant'
+    ? i.audience === 'applicant'
+    : i.audience === 'role' && i.roleKey === viewer));
+}
+
+/**
  * The template as the applicant should receive it: role-scoped pages dropped
- * entirely, role-scoped fields stripped out of applicant pages.
+ * entirely, role-scoped fields stripped out of applicant pages, and only the
+ * applicant's instructions.
  */
 function applicantView(template) {
   const plain = typeof template.toObject === 'function' ? template.toObject() : template;
@@ -66,7 +79,7 @@ function applicantView(template) {
     }))
     .filter(page => (page.fields || []).length > 0);
 
-  return { ...plain, pages };
+  return { ...plain, pages, instructions: instructionsFor(plain, 'applicant') };
 }
 
 /**
@@ -77,8 +90,9 @@ function applicantView(template) {
  * other role's pages come back flagged readOnly so the frontend renders past
  * comments without offering inputs; pages belonging to roles that have not acted
  * yet are dropped so a reviewer cannot preview or pre-fill a later stage.
+ * Only the instructions written for `viewerRoleKey` come back.
  */
-function reviewerView(template, { editableRoleKeys = [], actedRoleKeys = [] } = {}) {
+function reviewerView(template, { editableRoleKeys = [], actedRoleKeys = [], viewerRoleKey = '' } = {}) {
   const plain = typeof template.toObject === 'function' ? template.toObject() : template;
   const editable = new Set(editableRoleKeys);
   const acted = new Set(actedRoleKeys);
@@ -111,7 +125,7 @@ function reviewerView(template, { editableRoleKeys = [], actedRoleKeys = [] } = 
     }
   }
 
-  return { ...plain, pages };
+  return { ...plain, pages, instructions: instructionsFor(plain, viewerRoleKey) };
 }
 
 /** Keep only the entries of `incoming` whose keys are in `allowedKeys`. */
@@ -137,6 +151,7 @@ module.exports = {
   roleFieldKeys,
   applicantView,
   reviewerView,
+  instructionsFor,
   pickAllowed,
   rejectedKeys
 };

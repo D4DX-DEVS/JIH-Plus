@@ -3,8 +3,9 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronRight, FileSearch, Inbox } from 'lucide-react'
 import { api, apiError } from '../../utils/members/api'
+import { useAuth } from '../../contexts/members/AuthContext'
 import {
-  Avatar, Button, Card, EmptyState, ErrorState, FilterBar, ListRow, ListSkeleton, PageHeader, Pagination, SearchInput, Select, StatusBadge, TableWrap, Th, TypeBadge, PAGE_SIZE
+  Avatar, Button, Card, EmptyState, ErrorState, FilterBar, Input, ListRow, ListSkeleton, PageHeader, Pagination, SearchInput, Select, StatusBadge, TableWrap, Th, TypeBadge, PAGE_SIZE
 } from '../../components/members/ui'
 import { TYPE_TONE, cx, shortDate, timeAgo } from '../../utils/members/format'
 import { FORM_TYPE_LABEL, GCC_COUNTRIES, ORIGIN_REGIONS, originLabel } from '../../utils/members/constants'
@@ -18,6 +19,61 @@ const STATUS_CHIPS = [
   { value: 'hold', label: 'On hold', dot: 'bg-slate-400' }
 ]
 
+const SORTS = [
+  { value: '', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'updated', label: 'Recently updated' },
+  { value: 'stale', label: 'Least recently updated' },
+  { value: 'name', label: 'Name A–Z' },
+  { value: 'name_desc', label: 'Name Z–A' },
+  { value: 'unit', label: 'Unit A–Z' },
+  { value: 'unit_desc', label: 'Unit Z–A' }
+]
+
+const SUBMITTED_RANGES = [
+  { value: '', label: 'Submitted any time' },
+  { value: 'today', label: 'Submitted today' },
+  { value: '7', label: 'Last 7 days' },
+  { value: '30', label: 'Last 30 days' },
+  { value: '90', label: 'Last 90 days' },
+  { value: 'custom', label: 'Custom dates' }
+]
+
+// Stage filter value for applications that have left the workflow.
+const NO_STAGE = '_done'
+
+const LOCATION_LEVELS = ['district', 'area', 'unit']
+// The location levels an account can still narrow by: those below its posting.
+const OPEN_LEVELS = {
+  state: LOCATION_LEVELS,
+  mekhala: LOCATION_LEVELS,
+  district: ['area', 'unit'],
+  area: ['unit'],
+  unit: []
+}
+
+// Every URL param the filter bar owns (search, status and the queue have their own controls).
+const FILTER_KEYS = ['formType', 'stage', 'district', 'area', 'unit', 'origin', 'country', 'submitted', 'from', 'to']
+
+/** Local midnight of a YYYY-MM-DD date, shifted by `addDays`, as ISO. */
+const dayStart = (ymd, addDays = 0) => {
+  const d = new Date(`${ymd}T00:00`)
+  d.setDate(d.getDate() + addDays)
+  return d.toISOString()
+}
+
+/** The submittedAt window a range filter stands for, in the viewer's time zone. */
+function submittedWindow(range, from, to) {
+  if (range === 'custom') {
+    return { submittedFrom: from ? dayStart(from) : undefined, submittedTo: to ? dayStart(to, 1) : undefined }
+  }
+  if (!range) return {}
+  const start = new Date()
+  start.setHours(0, 0, 0, 0)
+  if (range !== 'today') start.setDate(start.getDate() - (Number(range) - 1))
+  return { submittedFrom: start.toISOString() }
+}
+
 const chip = (active) => cx(
   'mobile-compact-control inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition-colors',
   active
@@ -26,9 +82,11 @@ const chip = (active) => cx(
 )
 
 export default function ApplicationsPage() {
+  const { user, isSuperAdmin } = useAuth()
   const [params, setParams] = useSearchParams()
   const [applications, setApplications] = useState([])
   const [workflows, setWorkflows] = useState([])
+  const [locations, setLocations] = useState([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -39,8 +97,30 @@ export default function ApplicationsPage() {
   const search = params.get('search') || ''
   const origin = params.get('origin') || ''
   const country = params.get('country') || ''
+  const stage = params.get('stage') || ''
+  const district = params.get('district') || ''
+  const area = params.get('area') || ''
+  const unit = params.get('unit') || ''
+  const submitted = params.get('submitted') || ''
+  const from = params.get('from') || ''
+  const to = params.get('to') || ''
+  const sort = params.get('sort') || ''
   const page = Number(params.get('page') || 1)
   const [searchBox, setSearchBox] = useState(search)
+
+  // The server already limits the list to the account's posting; the location
+  // pickers only offer what lies inside it.
+  const scopeType = isSuperAdmin ? 'state' : (user?.role?.scopeType || 'state')
+  const openLevels = OPEN_LEVELS[scopeType] || []
+  const myScope = user?.scope || {}
+  const parentDistrict = district || myScope.district || ''
+  const parentArea = area || myScope.area || ''
+  const districtOptions = locations.filter(l => l.type === 'district' && (scopeType !== 'mekhala' || l.mekhala === myScope.mekhala))
+  const areaOptions = parentDistrict ? locations.filter(l => l.type === 'area' && l.district === parentDistrict) : []
+  const unitOptions = parentArea ? locations.filter(l => l.type === 'unit' && l.area === parentArea && l.district === parentDistrict) : []
+  const levelsKey = openLevels.join(',')
+
+  const activeCount = FILTER_KEYS.filter(key => key !== 'from' && key !== 'to' && params.get(key)).length
 
   const setParam = useCallback((key, value) => {
     setParams(prev => {
@@ -52,12 +132,47 @@ export default function ApplicationsPage() {
     })
   }, [setParams])
 
+  // Several params at once, dropping the page so the list starts over.
+  const setMany = useCallback((patch) => {
+    setParams(prev => {
+      const next = new URLSearchParams(prev)
+      Object.entries(patch).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)))
+      next.delete('page')
+      return next
+    })
+  }, [setParams])
+
+  // Stage keys belong to one workflow, so a new type drops a picked stage.
+  const setType = (value) => setMany({ formType: value, stage: stage === NO_STAGE ? stage : '' })
+
+  // Options carry "type|key" so picking a stage also picks its application type.
+  const setStage = (value) => {
+    if (!value || value === NO_STAGE) return setMany({ stage: value })
+    const [type, key] = value.split('|')
+    setMany({ formType: type, stage: key })
+  }
+
+  // Changing a level clears the levels below it.
+  const setLocation = (level, value) => {
+    const below = LOCATION_LEVELS.slice(LOCATION_LEVELS.indexOf(level) + 1)
+    setMany({ [level]: value, ...Object.fromEntries(below.map(l => [l, ''])) })
+  }
+
+  const setSubmitted = (value) => setMany({ submitted: value, ...(value !== 'custom' && { from: '', to: '' }) })
+
   const clearAll = () => { setParams(new URLSearchParams()); setSearchBox('') }
-  const filtering = Boolean(formType || status || search || mine || origin)
+  const filtering = Boolean(status || search || mine || activeCount)
 
   useEffect(() => {
     api.get('/workflows').then(({ data }) => setWorkflows(data.workflows || [])).catch(() => {})
   }, [])
+
+  useEffect(() => {
+    if (!levelsKey) return
+    api.get('/admin/master-data', { params: { types: levelsKey } })
+      .then(({ data }) => setLocations(data.locations || []))
+      .catch(() => {})
+  }, [levelsKey])
 
   // Debounce the search box so each keystroke doesn't hit the server, same as
   // the other list pages (FormsPage, AccountsPage, MasterDataPage).
@@ -68,7 +183,13 @@ export default function ApplicationsPage() {
 
   const load = useCallback(() => {
     setLoading(true)
-    api.get('/applications', { params: { formType, status, mine, search, origin, country, page, limit: PAGE_SIZE } })
+    api.get('/applications', {
+      params: {
+        formType, status, mine, search, origin, country, stage, district, area, unit, sort,
+        ...submittedWindow(submitted, from, to),
+        page, limit: PAGE_SIZE
+      }
+    })
       .then(({ data }) => {
         setApplications(data.applications || [])
         setTotal(data.pagination?.total || 0)
@@ -76,7 +197,7 @@ export default function ApplicationsPage() {
       })
       .catch(err => setError(apiError(err, 'Failed to load applications')))
       .finally(() => setLoading(false))
-  }, [formType, status, mine, search, origin, country, page])
+  }, [formType, status, mine, search, origin, country, stage, district, area, unit, submitted, from, to, sort, page])
 
   // A GCC country only narrows a GCC filter; changing the region drops it.
   const setOrigin = (value) => {
@@ -117,23 +238,67 @@ export default function ApplicationsPage() {
             onChange={e => setSearchBox(e.target.value)}
           />
         }
-        active={Boolean(formType || search || origin)}
-        activeCount={(formType ? 1 : 0) + (origin ? 1 : 0) + (country ? 1 : 0)}
+        active={Boolean(search || activeCount)}
+        activeCount={activeCount}
         onClear={() => {
-          setParams(prev => {
-            const next = new URLSearchParams(prev)
-            ;['formType', 'origin', 'country', 'page'].forEach(key => next.delete(key))
-            return next
-          })
+          setMany(Object.fromEntries(FILTER_KEYS.map(key => [key, ''])))
           setSearchBox('')
         }}
       >
-        <Select className="col-span-2 sm:w-44" value={formType} onChange={e => setParam('formType', e.target.value)} aria-label="Application type">
+        <Select className="col-span-1 sm:w-36" value={formType} onChange={e => setType(e.target.value)} aria-label="Application type">
           <option value="">All types</option>
           <option value="rukn">Rukn</option>
           <option value="karkoon">Karkun</option>
         </Select>
-        <Select className={cx(origin === 'gcc' ? 'col-span-1' : 'col-span-2', 'sm:w-52')} value={origin} onChange={e => setOrigin(e.target.value)} aria-label="Form from">
+        <Select
+          className="col-span-1 sm:w-60"
+          value={stage === NO_STAGE ? NO_STAGE : (stage && formType ? `${formType}|${stage}` : '')}
+          onChange={e => setStage(e.target.value)}
+          aria-label="Current stage"
+        >
+          <option value="">All stages</option>
+          {workflows.filter(w => !formType || w.formType === formType).map(w => (
+            <optgroup key={w.formType} label={FORM_TYPE_LABEL[w.formType] || w.formType}>
+              {[...(w.stages || [])].sort((a, b) => a.order - b.order).map(s => (
+                <option key={s.key} value={`${w.formType}|${s.key}`}>{s.name}</option>
+              ))}
+            </optgroup>
+          ))}
+          <option value={NO_STAGE}>Completed / closed</option>
+        </Select>
+        {openLevels.includes('district') && (
+          <Select className="col-span-1 sm:w-44" value={district} onChange={e => setLocation('district', e.target.value)} aria-label="District">
+            <option value="">All districts</option>
+            {districtOptions.map(l => <option key={l._id} value={l.name}>{l.name}</option>)}
+          </Select>
+        )}
+        {openLevels.includes('area') && (
+          <Select
+            className="col-span-1 sm:w-44"
+            value={area}
+            onChange={e => setLocation('area', e.target.value)}
+            disabled={!parentDistrict}
+            title={parentDistrict ? undefined : 'Pick a district first'}
+            aria-label="Area"
+          >
+            <option value="">All areas</option>
+            {areaOptions.map(l => <option key={l._id} value={l.name}>{l.name}</option>)}
+          </Select>
+        )}
+        {openLevels.includes('unit') && (
+          <Select
+            className="col-span-1 sm:w-44"
+            value={unit}
+            onChange={e => setLocation('unit', e.target.value)}
+            disabled={!parentArea}
+            title={parentArea ? undefined : 'Pick an area first'}
+            aria-label="Unit"
+          >
+            <option value="">All units</option>
+            {unitOptions.map(l => <option key={l._id} value={l.name}>{l.name}</option>)}
+          </Select>
+        )}
+        <Select className="col-span-1 sm:w-44" value={origin} onChange={e => setOrigin(e.target.value)} aria-label="Form from">
           <option value="">From anywhere</option>
           {ORIGIN_REGIONS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
           <option value="none">Not recorded</option>
@@ -143,6 +308,21 @@ export default function ApplicationsPage() {
             <option value="">All GCC</option>
             {GCC_COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
           </Select>
+        )}
+        <Select className="col-span-1 sm:w-48" value={submitted} onChange={e => setSubmitted(e.target.value)} aria-label="Submitted">
+          {SUBMITTED_RANGES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+        </Select>
+        {submitted === 'custom' && (
+          <label className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:w-48">
+            <span className="w-9 shrink-0 text-xs font-medium text-slate-500">From</span>
+            <Input type="date" value={from} max={to || undefined} onChange={e => setParam('from', e.target.value)} aria-label="Submitted from" className="min-w-0" />
+          </label>
+        )}
+        {submitted === 'custom' && (
+          <label className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:w-48">
+            <span className="w-9 shrink-0 text-xs font-medium text-slate-500">To</span>
+            <Input type="date" value={to} min={from || undefined} onChange={e => setParam('to', e.target.value)} aria-label="Submitted to" className="min-w-0" />
+          </label>
         )}
       </FilterBar>
 
@@ -172,15 +352,25 @@ export default function ApplicationsPage() {
         </div>
       </div>
 
-      <div className="mb-2 flex items-center justify-between px-1">
-        <p className="text-xs font-medium text-slate-500">
-          {loading ? 'Loading…' : `${total} application${total === 1 ? '' : 's'}${mine ? ' waiting on you' : ''}`}
-        </p>
-        {filtering && (
-          <button type="button" onClick={clearAll} className="mobile-compact-control text-xs font-semibold text-royal-700 hover:underline">
-            Reset all
-          </button>
-        )}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1">
+        <div className="flex items-center gap-3">
+          <p className="text-xs font-medium text-slate-500">
+            {loading ? 'Loading…' : `${total} application${total === 1 ? '' : 's'}${mine ? ' waiting on you' : ''}`}
+          </p>
+          {filtering && (
+            <button type="button" onClick={clearAll} className="mobile-compact-control text-xs font-semibold text-royal-700 hover:underline">
+              Reset all
+            </button>
+          )}
+        </div>
+        <label className="flex items-center gap-2">
+          <span className="text-xs font-medium text-slate-500">Sort</span>
+          <span className="block w-48">
+            <Select value={sort} onChange={e => setParam('sort', e.target.value)} aria-label="Sort applications">
+              {SORTS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+            </Select>
+          </span>
+        </label>
       </div>
 
       <Card className="overflow-hidden">

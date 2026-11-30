@@ -3,7 +3,7 @@ import React from 'react';
 import FileUploadField from './FileUploadField';
 import RowColumnField from './RowColumnField';
 import MasterDataSelect from './MasterDataSelect';
-import { ACCEPTED_VALUE } from '../../utils/formFieldTypes';
+import { ACCEPTED_VALUE, confirmOptionText } from '../../utils/formFieldTypes';
 
 // Input width tuned to the kind of value the field type actually holds,
 // so a 4-digit count field doesn't stretch as wide as a free-text field.
@@ -87,6 +87,30 @@ export default function FieldRenderer({
           </span>
         </label>
       );
+
+    // A question with one answer to tick. The question is the label above;
+    // ticking stores the answer text. Any stored answer counts as ticked, so
+    // renaming the option later doesn't untick earlier submissions.
+    case 'confirm': {
+      const option = confirmOptionText(field);
+      return (
+        <div role="group" aria-labelledby={labelledBy} aria-describedby={ariaDescribedBy} className="flex flex-wrap">
+          <label className="flex min-h-[44px] items-center gap-2 cursor-pointer">
+            <input
+              id={controlId}
+              type="checkbox"
+              aria-required="true"
+              aria-invalid={ariaInvalid || undefined}
+              checked={Boolean(value)}
+              onChange={e => handleChange(e.target.checked ? option : '')}
+              disabled={disabled}
+              className="rounded text-blue-600"
+            />
+            <span className="min-w-0 flex-1 break-words text-sm text-gray-700">{value || option}</span>
+          </label>
+        </div>
+      );
+    }
 
     case 'html':
       return (

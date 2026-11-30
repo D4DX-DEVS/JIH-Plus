@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react'
 import { X } from 'lucide-react'
 import DynamicFormRenderer from '../reportRenderer/DynamicFormRenderer'
+import FormInstructions from './FormInstructions'
 import { IconButton, Spinner, Tabs } from './ui'
 
 const MODES = [
@@ -23,6 +24,14 @@ export default function FormPreview({ template, mode, onModeChange, onClose, loa
       .map(p => ({ ...p, fields: (p.fields || []).filter(f => f.audience !== 'role') }))
       .filter(p => (p.fields || []).length > 0)
   }, [template, mode])
+
+  // The applicant view shows only the applicant's instructions, unlabelled, as
+  // the applicant sees them; the full view shows every one with who it is for.
+  const instructions = useMemo(() => (template?.instructions || [])
+    .filter(item => mode === 'full' || item.audience === 'applicant')
+    .map(item => (mode === 'full'
+      ? { ...item, label: item.label || (item.audience === 'applicant' ? 'Applicant' : item.roleKey) }
+      : { ...item, label: '' })), [template, mode])
 
   return (
     <div className="mbr mbr-canvas fixed inset-0 z-50 flex flex-col">
@@ -49,6 +58,7 @@ export default function FormPreview({ template, mode, onModeChange, onClose, loa
               {template?.title && (
                 <h2 className="mb-4 text-lg font-bold tracking-tight text-ink [overflow-wrap:anywhere]">{template.title}</h2>
               )}
+              <FormInstructions instructions={instructions} className="mb-4" />
               {pages.length === 0 ? (
                 <p className="text-sm text-slate-500">Nothing to preview yet.</p>
               ) : (

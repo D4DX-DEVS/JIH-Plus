@@ -13,7 +13,7 @@ const mongoose = require('mongoose');
 const FIELD_TYPES = [
   'text', 'email', 'phone', 'number', 'date', 'datetime', 'time',
   'textarea', 'password', 'url', 'file',
-  'select', 'dropdown', 'radio', 'checkbox', 'multiselect', 'yesno', 'accept', 'masterdata',
+  'select', 'dropdown', 'radio', 'checkbox', 'multiselect', 'yesno', 'accept', 'confirm', 'masterdata',
   'title', 'subtitle', 'note', 'html', 'group', 'page', 'row', 'column'
 ];
 

@@ -26,8 +26,7 @@ function PublishState({ published }) {
 
 /**
  * One published form per application type. A form stays editable after
- * publishing; only once applications are submitted against it does its
- * structure freeze (clone it to a draft to restructure).
+ * publishing and after applications are submitted against it.
  */
 export default function FormsPage() {
   const navigate = useNavigate()
