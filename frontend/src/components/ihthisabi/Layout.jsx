@@ -134,6 +134,7 @@ const Layout = () => {
       return [
         { name: 'Dashboard', mobileName: 'Dashboard', href: dashboardHref, icon: Home },
         { name: 'Submit Form', mobileName: 'Submit', href: '/ihthisabi/submit', icon: FileText },
+        { name: 'My Reports', mobileName: 'Reports', href: '/ihthisabi/reports', icon: ClipboardList },
         { name: 'Profile', mobileName: 'Profile', href: '/ihthisabi/profile', icon: User },
         { name: 'Help Desk', mobileName: 'Help', href: '/ihthisabi/help-desk', icon: LifeBuoy },
       ]
@@ -142,6 +143,7 @@ const Layout = () => {
     if (user?.role === 'unitAdmin') {
       return [
         { name: 'Dashboard', mobileName: 'Dashboard', href: dashboardHref, icon: Home },
+        { name: 'My Reports', mobileName: 'Reports', href: '/ihthisabi/unitadmin/reports', icon: FileText },
         { name: 'Unit Submissions', mobileName: 'Forms', href: '/ihthisabi/unitadmin/submissions', icon: BarChart3 },
         { name: 'Unit Members', mobileName: 'Members', href: '/ihthisabi/unitadmin/members', icon: Users },
         { name: 'Profile', mobileName: 'Profile', href: '/ihthisabi/profile', icon: User },
@@ -253,6 +255,7 @@ const Layout = () => {
             '/ihthisabi/alternative-submissions',
           ],
         },
+        { name: 'Reports', href: '/ihthisabi/reports', icon: ClipboardList },
       ]
     }
     if (user?.role === 'unitAdmin') {
@@ -380,6 +383,8 @@ const Layout = () => {
     '/ihthisabi/unitadmin/details': 'Unit Details',
     '/ihthisabi/unitadmin/submit-form': 'Submit Report',
     '/ihthisabi/unitadmin/submission-details': 'Submission',
+    '/ihthisabi/unitadmin/reports/submissions': 'Submission',
+    '/ihthisabi/unitadmin/reports': 'My Reports',
     '/ihthisabi/unitadmin': 'Unit Dashboard',
     '/ihthisabi/districtadmin/submissions': 'District Submissions',
     '/ihthisabi/districtadmin/members': 'District Members',
@@ -389,6 +394,8 @@ const Layout = () => {
     '/ihthisabi/alternative-submission': 'Alternative Submission',
     '/ihthisabi/submission-success': 'Submitted',
     '/ihthisabi/submissions': 'Submission',
+    '/ihthisabi/reports/submissions': 'Submission',
+    '/ihthisabi/reports': 'My Reports',
     '/ihthisabi/submit': 'Submit Report',
     '/ihthisabi/dashboard': 'Dashboard',
     '/ihthisabi/profile': 'Profile',
