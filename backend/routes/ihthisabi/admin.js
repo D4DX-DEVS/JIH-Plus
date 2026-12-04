@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const Submission = require('../../models/ihthisabi/Submission');
 const AlternativeSubmit = require('../../models/ihthisabi/alternativeSubmit');
 const ApplicationForm = require('../../models/ihthisabi/ApplicationForm');
@@ -14,6 +15,8 @@ const AbroadArea = require('../../models/ihthisabi/AbroadArea');
 const AbroadUnit = require('../../models/ihthisabi/AbroadUnit');
 const Mekhala = require('../../models/ihthisabi/Mekhala');
 const MekhalaNazim = require('../../models/ihthisabi/MekhalaNazim');
+const DynamicReport = require('../../models/ihthisabi/dynamicReport');
+const DynamicReportSubmission = require('../../models/ihthisabi/DynamicReportSubmission');
 const { protect, authorize } = require('../../middlewares/ihthisabi/auth');
 const upload = require('../../middlewares/ihthisabi/upload');
 const { parseExcelFile, parseMembersExcelFile, parseUnitAdminExcelFile, buildMemberTemplateWorkbook } = require('../../utils/excelParser');
@@ -1472,6 +1475,280 @@ router.get('/consolidation/dynamic/top', async (req, res) => {
     });
   } catch (error) {
     console.error('Dynamic consolidation top error:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// ── Report consolidation ─────────────────────────────────────────────────────
+// The same consolidation as the quarterly form above, over Report Management
+// reports (DynamicReport pages/fields, answers in formData keyed "field_<id>").
+// Report submissions store no location, so each one is placed by its
+// submitter's own record; Mekhala Nazims sit above districts and therefore
+// only count when no district filter is set.
+
+const REPORT_SINGLE_CHOICE = ['select', 'dropdown', 'radio', 'yesno', 'masterdata', 'accept', 'confirm'];
+const REPORT_MULTI_CHOICE = ['checkbox', 'multiselect'];
+const REPORT_SANE_MAX = 100000; // same default upper bound as the form consolidation
+
+const isBlankAnswer = (v) => v === null || v === undefined || String(v).trim() === '';
+
+// Mirrors $convert-to-double in the form pipelines: blank/garbage => null
+const toReportNumber = (v) => {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (isBlankAnswer(v) || typeof v === 'object') return null;
+  const n = Number(String(v).trim());
+  return Number.isFinite(n) ? n : null;
+};
+
+const reportFieldsOf = (report) =>
+  [...(report.pages || [])]
+    .sort((a, b) => (a.order || 0) - (b.order || 0))
+    .flatMap((page) => page.fields || []);
+
+// A ticked "confirm" stores its option text; any stored answer counts as ticked
+// (same rule as the report renderer), so renamed options don't split the count.
+const confirmAnswerText = (field) => String(field?.options?.[0] || '').trim() || 'Yes';
+
+// Resolve every submitter to { name, ruknId, district, area, unit, mekhala }
+// keyed "<role>:<id>", reading whichever collection owns the role.
+const resolveReportSubmitters = async (submissions) => {
+  const idsFor = (role) => [...new Set(
+    submissions.filter((s) => s.submittedRole === role).map((s) => String(s.submittedBy))
+  )];
+
+  const [unitAdmins, rukns, nazims] = await Promise.all([
+    UnitAdmin.find({ _id: { $in: idsFor('unitAdmin') } })
+      .select('name ruknId district area unit isAbroad').lean(),
+    User.find({ _id: { $in: idsFor('rukn') } })
+      .select('name ruknId district area unit isAbroad abroadCountry abroadArea abroadUnit')
+      .populate('abroadCountry', 'title').populate('abroadArea', 'title').populate('abroadUnit', 'title')
+      .lean(),
+    MekhalaNazim.find({ _id: { $in: idsFor('mekhalaNazim') } })
+      .select('name ruknId mekhala').populate('mekhala', 'name').lean()
+  ]);
+
+  // Unit admin records carry free-text locations that drift from the member
+  // records the district/area/unit filters are built from ("Kochi City" vs
+  // "Kochi"). A unit admin whose path no member has is re-homed onto the one
+  // member path with the same area + unit.
+  const memberPaths = new Set();
+  const districtsByAreaUnit = new Map();
+  if (unitAdmins.some((u) => !u.isAbroad)) {
+    const paths = await User.aggregate([
+      { $match: { role: 'rukn' } },
+      { $group: { _id: { district: '$district', area: '$area', unit: '$unit' } } }
+    ]);
+    paths.forEach(({ _id: p }) => {
+      memberPaths.add(`${p.district}||${p.area}||${p.unit}`);
+      const key = `${p.area}||${p.unit}`;
+      if (!districtsByAreaUnit.has(key)) districtsByAreaUnit.set(key, new Set());
+      districtsByAreaUnit.get(key).add(p.district);
+    });
+  }
+
+  const people = new Map();
+  unitAdmins.forEach((u) => {
+    let { district } = u;
+    if (!u.isAbroad && !memberPaths.has(`${u.district}||${u.area}||${u.unit}`)) {
+      const candidates = districtsByAreaUnit.get(`${u.area}||${u.unit}`);
+      if (candidates?.size === 1) [district] = [...candidates];
+    }
+    people.set(`unitAdmin:${u._id}`, { name: u.name, ruknId: u.ruknId, district, area: u.area, unit: u.unit });
+  });
+  rukns.forEach((u) => {
+    // Abroad members belong to their abroad unit, never the Kerala unit string
+    // they may still carry.
+    const loc = u.isAbroad
+      ? { district: u.abroadCountry?.title || null, area: u.abroadArea?.title || null, unit: u.abroadUnit?.title || null }
+      : { district: u.district, area: u.area, unit: u.unit };
+    people.set(`rukn:${u._id}`, { name: u.name, ruknId: u.ruknId, ...loc });
+  });
+  nazims.forEach((n) => {
+    people.set(`mekhalaNazim:${n._id}`, {
+      name: n.name, ruknId: n.ruknId, district: null, area: null, unit: null, mekhala: n.mekhala?.name || ''
+    });
+  });
+  return people;
+};
+
+// Load a report plus its submitted (non-draft) submissions inside the
+// district/area/unit scope, each carrying its resolved submitter as `person`.
+const loadReportConsolidationScope = async ({ reportId, district, area, unit }) => {
+  if (!reportId || !mongoose.isValidObjectId(reportId)) return { status: 400, message: 'A valid reportId is required' };
+  const report = await DynamicReport.findById(reportId).lean();
+  if (!report) return { status: 404, message: 'Report not found' };
+
+  const submissions = await DynamicReportSubmission.find({ reportId: report._id, status: { $ne: 'draft' } })
+    .select('submittedBy submittedRole formData').lean();
+  const people = await resolveReportSubmitters(submissions);
+
+  const inScope = submissions
+    .map((s) => ({ ...s, person: people.get(`${s.submittedRole}:${s.submittedBy}`) || null }))
+    .filter(({ person }) =>
+      (!district || person?.district === district) &&
+      (!area || person?.area === area) &&
+      (!unit || person?.unit === unit));
+
+  return { report, submissions: inScope };
+};
+
+const reportNumberBounds = (field) => ({
+  lo: typeof field?.validation?.min === 'number' ? field.validation.min : 0,
+  hi: typeof field?.validation?.max === 'number' ? field.validation.max : REPORT_SANE_MAX
+});
+
+// Per-field consolidation, same shapes the form consolidation returns:
+// choice => { value: count, notSet }, number => { sum, avg, min, max, invalid },
+// table (row) => { grid: [[sum|null]], invalid }.
+const consolidateReportFields = (fields, submissions) => {
+  const breakdowns = {};
+
+  fields.forEach((field) => {
+    const key = `field_${field.id}`;
+    const values = submissions.map((s) => (s.formData || {})[key]);
+
+    if (REPORT_SINGLE_CHOICE.includes(field.type)) {
+      const counts = {};
+      values.forEach((v) => {
+        let k = isBlankAnswer(v) ? 'notSet' : String(v);
+        if (field.type === 'confirm' && k !== 'notSet') k = confirmAnswerText(field);
+        counts[k] = (counts[k] || 0) + 1;
+      });
+      // Most frequent first, so data-driven lists (masterdata) read as a ranking
+      breakdowns[key] = Object.fromEntries(Object.entries(counts).sort((a, b) => b[1] - a[1]));
+    } else if (REPORT_MULTI_CHOICE.includes(field.type)) {
+      const counts = {};
+      values.forEach((v) => {
+        (Array.isArray(v) ? v : [v]).forEach((opt) => {
+          if (!isBlankAnswer(opt)) counts[String(opt)] = (counts[String(opt)] || 0) + 1;
+        });
+      });
+      breakdowns[key] = counts;
+    } else if (field.type === 'number') {
+      const { lo, hi } = reportNumberBounds(field);
+      let sum = 0; let n = 0; let invalid = 0; let min = null; let max = null;
+      values.forEach((v) => {
+        const x = toReportNumber(v);
+        if (x === null) return;
+        if (x < lo || x > hi) { invalid += 1; return; }
+        sum += x; n += 1;
+        min = min === null ? x : Math.min(min, x);
+        max = max === null ? x : Math.max(max, x);
+      });
+      breakdowns[key] = { sum, avg: n ? sum / n : null, min, max, invalid };
+    } else if (field.type === 'row') {
+      // Sum every user-input Number cell across submissions; static cells and
+      // Text columns stay null (same summable rule as the table's own totals).
+      const rowMeta = (field.rowTitles || []).map((_, r) => field.rowMeta?.[r] || {});
+      const colMeta = (field.columnTitles || []).map((_, c) => field.columnMeta?.[c] || {});
+      const summable = (r, c) => rowMeta[r].kind !== 'static' && colMeta[c].kind !== 'static' && colMeta[c].inputType === 'number';
+      const grid = rowMeta.map((_, r) => colMeta.map((__, c) => (summable(r, c) ? 0 : null)));
+      let invalid = 0;
+      values.forEach((v) => {
+        if (!Array.isArray(v)) return;
+        grid.forEach((row, r) => row.forEach((cell, c) => {
+          if (cell === null) return;
+          const x = toReportNumber(v[r]?.[c]);
+          if (x === null) return;
+          if (x < 0 || x > REPORT_SANE_MAX) { invalid += 1; return; }
+          grid[r][c] += x;
+        }));
+      });
+      breakdowns[key] = { grid, invalid };
+    }
+  });
+
+  return breakdowns;
+};
+
+// @desc    Reports that can be consolidated (published; inactive ones too, so
+//          a closed report's results stay reachable)
+// @route   GET /api/ihthisabi/admin/consolidation/reports/list
+// @access  Private (Admin only)
+router.get('/consolidation/reports/list', async (req, res) => {
+  try {
+    const reports = await DynamicReport.find({ isPublished: { $ne: false } })
+      .select('title month year targetRoles isActive createdAt')
+      .sort({ createdAt: -1 })
+      .lean();
+    res.json({ success: true, data: reports });
+  } catch (error) {
+    console.error('Report consolidation list error:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// @desc    Report consolidation stats (district/area/unit filters, default all)
+// @route   GET /api/ihthisabi/admin/consolidation/reports
+// @access  Private (Admin only)
+router.get('/consolidation/reports', async (req, res) => {
+  try {
+    const scope = await loadReportConsolidationScope(req.query);
+    if (scope.status) return res.status(scope.status).json({ success: false, message: scope.message });
+
+    const { report, submissions } = scope;
+    res.json({
+      success: true,
+      data: {
+        total: submissions.length,
+        report: {
+          _id: report._id,
+          title: report.title,
+          description: report.description,
+          month: report.month,
+          year: report.year,
+          targetRoles: report.targetRoles,
+          isActive: report.isActive,
+          pages: report.pages || []
+        },
+        breakdowns: consolidateReportFields(reportFieldsOf(report), submissions)
+      }
+    });
+  } catch (error) {
+    console.error('Report consolidation error:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// @desc    Who reported the highest values for a report's number field
+// @route   GET /api/ihthisabi/admin/consolidation/reports/top
+// @access  Private (Admin only)
+router.get('/consolidation/reports/top', async (req, res) => {
+  try {
+    const { fieldId, limit } = req.query;
+    const scope = await loadReportConsolidationScope(req.query);
+    if (scope.status) return res.status(scope.status).json({ success: false, message: scope.message });
+
+    const field = reportFieldsOf(scope.report).find((f) => String(f.id) === String(fieldId));
+    if (!field || field.type !== 'number') {
+      return res.status(400).json({ success: false, message: 'Field not found or is not a number field' });
+    }
+
+    // Same validity bounds as the consolidation, so garbage never ranks highest
+    const { lo, hi } = reportNumberBounds(field);
+    const topLimit = Math.min(Number(limit) || 5, 20);
+    const top = scope.submissions
+      .map((s) => ({ s, value: toReportNumber((s.formData || {})[`field_${field.id}`]) }))
+      .filter(({ value }) => value !== null && value >= lo && value <= hi)
+      .sort((a, b) => b.value - a.value)
+      .slice(0, topLimit)
+      .map(({ s, value }) => ({
+        _id: s._id,
+        value,
+        ruknName: s.person?.name || '',
+        ruknId: s.person?.ruknId || '',
+        district: s.person?.district || '',
+        area: s.person?.area || '',
+        unit: s.person?.unit || '',
+        mekhala: s.person?.mekhala || ''
+      }));
+
+    res.json({
+      success: true,
+      data: { question: { questionId: `field_${field.id}`, questionText: field.label }, top }
+    });
+  } catch (error) {
+    console.error('Report consolidation top error:', error);
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
   }
 });

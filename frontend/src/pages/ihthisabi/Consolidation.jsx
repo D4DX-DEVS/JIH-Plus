@@ -3,13 +3,76 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { api } from '../../utils/ihthisabi/api'
-import { AlertCircle, Users, RefreshCcw, Trophy, X, FileText, SlidersHorizontal, ChevronDown, MapPin } from 'lucide-react'
+import { AlertCircle, Users, RefreshCcw, Trophy, X, FileText, SlidersHorizontal, ChevronDown, MapPin, ClipboardList } from 'lucide-react'
 import { getAvailableQuarters, getQuarterName } from '../../utils/ihthisabi/quarterHelper'
+import RowColumnReadonly from '../../components/reportRenderer/RowColumnReadonly.jsx'
+import { ACCEPTED_VALUE, confirmOptionText } from '../../utils/formFieldTypes'
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const ROLE_LABELS = { rukn: 'Members', unitAdmin: 'Unit Admins', mekhalaNazim: 'Mekhala Nazims' }
+
+// Reports authored before targeting have no targetRoles: rukn + unit admin.
+const reportRolesOf = (report) => (report?.targetRoles?.length ? report.targetRoles : ['rukn', 'unitAdmin'])
+const reportPeriodOf = (report) => (report?.month && report?.year ? `${MONTHS[report.month - 1]} ${report.year}` : '')
+
+// Report Management field types → the answer types the breakdown renderers
+// below already draw. Layout-only fields (note, html) have no entry and drop out.
+const REPORT_ANSWER_TYPES = {
+  select: 'radio', dropdown: 'radio', radio: 'radio', yesno: 'radio', accept: 'radio', confirm: 'radio', masterdata: 'radio',
+  checkbox: 'checkbox', multiselect: 'checkbox',
+  number: 'number',
+  row: 'table',
+  text: 'text', textarea: 'text', email: 'text', phone: 'text', url: 'text', date: 'text', datetime: 'text', time: 'text', file: 'text'
+}
+
+// Fixed answers for field types whose options aren't listed on the field.
+// masterdata has none: its rows come from the answers themselves.
+const reportOptionsOf = (field) => {
+  if (field.type === 'yesno') return ['Yes', 'No']
+  if (field.type === 'accept') return [ACCEPTED_VALUE]
+  if (field.type === 'confirm') return [confirmOptionText(field)]
+  return field.options || []
+}
+
+// A report's pages/fields as the question list the form consolidation uses.
+// Title/subtitle fields (and page titles on multi-page reports) become the
+// section headings, like the form's sections.
+const reportQuestionsOf = (report) => {
+  const pages = [...(report?.pages || [])].sort((a, b) => (a.order || 0) - (b.order || 0))
+  const questions = []
+  pages.forEach(page => {
+    let section = pages.length > 1 ? (page.title || '').trim() : ''
+    ;(page.fields || []).forEach(field => {
+      if (field.type === 'title' || field.type === 'subtitle') {
+        section = (field.label || '').trim()
+        return
+      }
+      const answerType = REPORT_ANSWER_TYPES[field.type]
+      if (!answerType) return
+      questions.push({
+        questionId: `field_${field.id}`,
+        fieldId: field.id,
+        questionText: (field.label || '').trim(),
+        answerType,
+        options: reportOptionsOf(field).map(o => ({ value: o, label: o })),
+        section,
+        field
+      })
+    })
+  })
+  return questions
+}
+
+// Long data-driven option lists (e.g. a masterdata unit field) show this many
+// rows until expanded.
+const CHOICE_PREVIEW = 10
 
 // Consolidation: pick a year + quarter, the published dynamic form for that
 // period is loaded, and every question is summarized (option counts for
 // radio/dropdown/checkbox/star, sums for number fields, a totals table for
 // grouped/tabular fields) with district/area/unit filters (default: all).
+// The Reports tab does the same for a Report Management report: pick the
+// report and its submitted answers are summarized field by field.
 const Consolidation = () => {
   const { user, isAuthenticated, loading: authLoading } = useAuth()
   const navigate = useNavigate()
@@ -25,6 +88,13 @@ const Consolidation = () => {
     String(getAvailableQuarters().includes(_defaultQuarter) ? _defaultQuarter : 2)
   )
   const [filtersOpen, setFiltersOpen] = useState(false)
+
+  // What is consolidated: the members' quarterly form, or a Report
+  // Management report (picked from reportList; newest first by default)
+  const [source, setSource] = useState('forms')
+  const [reportList, setReportList] = useState(null)
+  const [reportId, setReportId] = useState('')
+  const [expandedChoices, setExpandedChoices] = useState({})
 
   // Step 2 — location filters (default all)
   const [district, setDistrict] = useState('all')
@@ -50,6 +120,7 @@ const Consolidation = () => {
   const years = Array.from({ length: currentYear - 2023 + 1 }, (_, i) => currentYear - i)
   const quarters = getAvailableQuarters()
   const isAdmin = user?.role === 'admin'
+  const isReports = source === 'reports'
   const activeFilterCount = [district, area, unit].filter(v => v !== 'all').length
 
   // Filter dropdown options come from the master-data endpoints (cascading)
@@ -82,11 +153,27 @@ const Consolidation = () => {
       .catch(() => {})
   }, [district, area])
 
-  // Fetch consolidation whenever period or a location filter changes.
-  // The endpoint returns the published form itself, so a 404 means no
-  // dynamic form is published for the chosen quarter.
+  // Reports tab: load the reports to pick from once, defaulting to the newest
+  useEffect(() => {
+    if (!isAdmin || !isReports || reportList) return
+    api.get('/ihthisabi/admin/consolidation/reports/list')
+      .then(res => {
+        const list = res.data.data || []
+        setReportList(list)
+        setReportId(id => id || list[0]?._id || '')
+      })
+      .catch(err => setError(err.response?.data?.message || 'Failed to load reports'))
+  }, [isAdmin, isReports, reportList])
+
+  // Fetch consolidation whenever the period/report or a location filter
+  // changes. The form endpoint returns the published form itself, so a 404
+  // there means no dynamic form is published for the chosen quarter.
   useEffect(() => {
     if (!isAdmin) return
+    if (isReports && !reportId) {
+      setData(null)
+      return
+    }
     let cancelled = false
 
     const fetchConsolidation = async () => {
@@ -94,18 +181,21 @@ const Consolidation = () => {
       setError(null)
       setFormMissing(false)
       try {
-        const params = { quarter: selectedQuarter, year: selectedYear }
+        const params = isReports ? { reportId } : { quarter: selectedQuarter, year: selectedYear }
         if (district !== 'all') params.district = district
         if (area !== 'all') params.area = area
         if (unit !== 'all') params.unit = unit
 
-        const res = await api.get('/ihthisabi/admin/consolidation/dynamic', { params })
+        const res = await api.get(
+          isReports ? '/ihthisabi/admin/consolidation/reports' : '/ihthisabi/admin/consolidation/dynamic',
+          { params }
+        )
         if (cancelled) return
         setData(res.data.data)
       } catch (err) {
         if (cancelled) return
         setData(null)
-        if (err.response?.status === 404) {
+        if (!isReports && err.response?.status === 404) {
           setFormMissing(true)
         } else {
           setError(err.response?.data?.message || 'Failed to load consolidation data')
@@ -117,16 +207,28 @@ const Consolidation = () => {
 
     fetchConsolidation()
     return () => { cancelled = true }
-  }, [isAdmin, selectedYear, selectedQuarter, district, area, unit])
+  }, [isAdmin, isReports, reportId, selectedYear, selectedQuarter, district, area, unit])
 
-  const form = data?.form || null
+  // Switching Forms/Reports drops the other tab's result at once, so its
+  // numbers never flash under the new tab's heading
+  const switchSource = (next) => {
+    if (next === source) return
+    setSource(next)
+    setData(null)
+    setError(null)
+    setFormMissing(false)
+  }
+
+  const form = isReports ? null : data?.form || null
+  const report = isReports ? data?.report || null : null
   const breakdowns = data?.breakdowns || {}
   const totalSubmissions = data?.total || 0
+  const reportsMissing = isReports && reportList?.length === 0
 
-  const sortedQuestions = useMemo(
-    () => (form?.questions ? [...form.questions].sort((a, b) => (a.order || 0) - (b.order || 0)) : []),
-    [form]
-  )
+  const sortedQuestions = useMemo(() => {
+    if (report) return reportQuestionsOf(report)
+    return form?.questions ? [...form.questions].sort((a, b) => (a.order || 0) - (b.order || 0)) : []
+  }, [form, report])
 
   const scopeLabel = district === 'all'
     ? 'All Districts'
@@ -139,11 +241,16 @@ const Consolidation = () => {
     setTopError(null)
     setTopLoading(true)
     try {
-      const params = { quarter: selectedQuarter, year: selectedYear, questionId: question.questionId, limit: 5 }
+      const params = isReports
+        ? { reportId, fieldId: question.fieldId, limit: 5 }
+        : { quarter: selectedQuarter, year: selectedYear, questionId: question.questionId, limit: 5 }
       if (district !== 'all') params.district = district
       if (area !== 'all') params.area = area
       if (unit !== 'all') params.unit = unit
-      const res = await api.get('/ihthisabi/admin/consolidation/dynamic/top', { params })
+      const res = await api.get(
+        isReports ? '/ihthisabi/admin/consolidation/reports/top' : '/ihthisabi/admin/consolidation/dynamic/top',
+        { params }
+      )
       setTopRows(res.data.data.top || [])
     } catch (err) {
       setTopError(err.response?.data?.message || 'Failed to load top values')
@@ -211,10 +318,13 @@ const Consolidation = () => {
     })
 
     const notAnswered = question.answerType === 'checkbox' ? 0 : (counts.notSet || 0)
+    const isLong = rows.length > CHOICE_PREVIEW + 2
+    const showAll = Boolean(expandedChoices[question.questionId])
+    const visibleRows = isLong && !showAll ? rows.slice(0, CHOICE_PREVIEW) : rows
 
     return (
       <div className="space-y-2.5">
-        {rows.map(row => {
+        {visibleRows.map(row => {
           const pct = percentOf(row.count)
           return (
             <div key={row.key}>
@@ -239,6 +349,17 @@ const Consolidation = () => {
             </div>
           )
         })}
+        {isLong && (
+          <button
+            type="button"
+            onClick={() => setExpandedChoices(s => ({ ...s, [question.questionId]: !showAll }))}
+            aria-expanded={showAll}
+            className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-[#7B4FF2] hover:underline sm:min-h-0"
+          >
+            {showAll ? 'Show fewer' : `Show all ${rows.length}`}
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-300 ${showAll ? 'rotate-180' : ''}`} />
+          </button>
+        )}
         {notAnswered > 0 && (
           <div className="flex items-center justify-between pt-1 text-xs text-gray-400">
             <span>Not answered</span>
@@ -355,10 +476,32 @@ const Consolidation = () => {
     )
   }
 
+  // Report table (row/column) fields: the report's own table layout, every
+  // Number cell holding the total across submissions
+  const renderTableBreakdown = (question) => {
+    const { grid = [], invalid = 0 } = breakdowns[question.questionId] || {}
+    if (!grid.some(row => row.some(cell => cell !== null))) {
+      return <div className="text-xs text-gray-500">This table has no countable fields.</div>
+    }
+    // Text-column cells aren't summed: show a dash rather than a blank
+    const totals = grid.map(row => row.map(cell => (cell === null ? '—' : cell)))
+    return (
+      <div>
+        <RowColumnReadonly field={question.field} value={totals} />
+        {invalid > 0 && (
+          <p className="mt-2 text-[11px] text-amber-600">
+            {invalid} invalid {invalid === 1 ? 'entry' : 'entries'} (out-of-range values) ignored.
+          </p>
+        )}
+      </div>
+    )
+  }
+
   const renderQuestionCard = (question) => {
     const isChoice = ['radio', 'dropdown', 'checkbox', 'star'].includes(question.answerType)
     const isNumber = question.answerType === 'number'
     const isGroup = question.answerType === 'group'
+    const isTable = question.answerType === 'table'
     const isText = question.answerType === 'text' || question.answerType === 'textarea'
 
     const typeBadge = {
@@ -368,6 +511,7 @@ const Consolidation = () => {
       star: 'Rating',
       number: 'Number',
       group: 'Table totals',
+      table: 'Table totals',
       text: 'Text',
       textarea: 'Text'
     }[question.answerType] || question.answerType
@@ -389,9 +533,10 @@ const Consolidation = () => {
         {isChoice && renderChoiceBreakdown(question)}
         {isNumber && renderNumberBreakdown(question)}
         {isGroup && renderGroupBreakdown(question)}
+        {isTable && renderTableBreakdown(question)}
         {isText && (
           <div className="text-xs text-gray-500">
-            Written answers are not consolidated — read them in All Submissions.
+            Written answers are not consolidated — read them in {isReports ? 'Report Management' : 'All Submissions'}.
           </div>
         )}
       </div>
@@ -405,7 +550,7 @@ const Consolidation = () => {
     const section = question.section || ''
     if (section && section !== lastSection) {
       questionBlocks.push(
-        <div key={`section-${section}`} className="pt-2">
+        <div key={`section-${questionBlocks.length}`} className="pt-2">
           <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wider">
             {section}
             {question.sectionMl && question.sectionMl !== section && (
@@ -427,33 +572,80 @@ const Consolidation = () => {
         {/* Desktop-only heading — the app bar names the screen on phones. */}
         <div className="mb-4 hidden lg:block">
           <h1 className="ih-page-title">Consolidation</h1>
-          <p className="ih-page-subtitle">Pick a quarter to see the combined results of every answer</p>
+          <p className="ih-page-subtitle">
+            Pick a {isReports ? 'report' : 'quarter'} to see the combined results of every answer
+          </p>
         </div>
 
-        {/* Period + scope in one compact strip. Location filters are folded
-            away on phones (toggle on the right) and always open from sm:. */}
+        {/* What to consolidate: the members' quarterly form or a Report
+            Management report */}
+        <div className="ih-segment mb-3 sm:mb-4 sm:inline-flex" role="tablist" aria-label="Consolidate">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isReports}
+            onClick={() => switchSource('forms')}
+            className={`ih-segment-btn gap-1.5 ${!isReports ? 'ih-segment-btn-active' : ''}`}
+          >
+            <ClipboardList className="h-3.5 w-3.5" /> Forms
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isReports}
+            onClick={() => switchSource('reports')}
+            className={`ih-segment-btn gap-1.5 ${isReports ? 'ih-segment-btn-active' : ''}`}
+          >
+            <FileText className="h-3.5 w-3.5" /> Reports
+          </button>
+        </div>
+
+        {/* Period (or report) + scope in one compact strip. Location filters
+            are folded away on phones (toggle on the right) and always open from sm:. */}
         <div className="ih-surface mb-3 p-2.5 sm:mb-4 sm:p-3">
           <div className="grid grid-cols-[1fr_1fr_auto] gap-2 sm:flex sm:flex-wrap sm:items-center">
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(e.target.value)}
-              aria-label="Year"
-              className={`${selectClass} sm:w-32`}
-            >
-              {years.map(y => (
-                <option key={y} value={y}>{y}</option>
-              ))}
-            </select>
-            <select
-              value={selectedQuarter}
-              onChange={(e) => setSelectedQuarter(e.target.value)}
-              aria-label="Quarter"
-              className={`${selectClass} sm:w-40`}
-            >
-              {quarters.map(q => (
-                <option key={q} value={q}>{getQuarterName(q)}</option>
-              ))}
-            </select>
+            {isReports ? (
+              <select
+                value={reportId}
+                onChange={(e) => setReportId(e.target.value)}
+                aria-label="Report"
+                className={`${selectClass} col-span-2 sm:w-96`}
+                disabled={!reportList?.length}
+              >
+                {!reportList?.length && <option value="">{reportList ? 'No reports' : 'Loading reports…'}</option>}
+                {(reportList || []).map(r => {
+                  const period = reportPeriodOf(r)
+                  return (
+                    <option key={r._id} value={r._id}>
+                      {r.title}{period ? ` · ${period}` : ''}{r.isActive === false ? ' (inactive)' : ''}
+                    </option>
+                  )
+                })}
+              </select>
+            ) : (
+              <>
+                <select
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(e.target.value)}
+                  aria-label="Year"
+                  className={`${selectClass} sm:w-32`}
+                >
+                  {years.map(y => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
+                <select
+                  value={selectedQuarter}
+                  onChange={(e) => setSelectedQuarter(e.target.value)}
+                  aria-label="Quarter"
+                  className={`${selectClass} sm:w-40`}
+                >
+                  {quarters.map(q => (
+                    <option key={q} value={q}>{getQuarterName(q)}</option>
+                  ))}
+                </select>
+              </>
+            )}
             <button
               type="button"
               onClick={() => setFiltersOpen(o => !o)}
@@ -523,6 +715,19 @@ const Consolidation = () => {
           </div>
         )}
 
+        {/* No published report to consolidate yet */}
+        {!fetching && !error && reportsMissing && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 sm:p-6 flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold text-amber-800">No published reports yet</p>
+              <p className="text-xs text-amber-700 mt-1">
+                Publish a report in Report Management, then its submissions can be consolidated here.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Error */}
         {!fetching && error && (
           <div className="bg-red-50 border border-red-200 rounded-xl p-4 sm:p-6 flex items-start gap-3">
@@ -531,8 +736,8 @@ const Consolidation = () => {
           </div>
         )}
 
-        {/* Loading */}
-        {fetching && (
+        {/* Loading (Reports tab: the report list comes first) */}
+        {(fetching || (isReports && reportList === null && !error)) && (
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-10 flex items-center justify-center gap-2 text-sm text-gray-600">
             <RefreshCcw className="w-4 h-4 animate-spin" />
             ലോഡ് ചെയ്യുന്നു…
@@ -547,9 +752,14 @@ const Consolidation = () => {
             <div className="mb-3 rounded-2xl bg-gradient-to-br from-[#1E1040] to-[#2D1B69] p-4 text-white sm:mb-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-purple-300">{form?.title}</p>
-                  <p className="mt-0.5 text-lg font-bold leading-tight sm:text-xl">
-                    {getQuarterName(Number(selectedQuarter))} {selectedYear}
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-purple-300">
+                    {isReports
+                      ? ['Report', reportRolesOf(report).map(r => ROLE_LABELS[r] || r).join(' + '), reportPeriodOf(report)]
+                        .filter(Boolean).join(' · ')
+                      : form?.title}
+                  </p>
+                  <p className="mt-0.5 text-lg font-bold leading-tight break-words sm:text-xl">
+                    {isReports ? report?.title : `${getQuarterName(Number(selectedQuarter))} ${selectedYear}`}
                   </p>
                   <p className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full bg-[#7B4FF2]/25 px-2 py-0.5 text-[11px] font-medium text-purple-100">
                     <MapPin className="h-3 w-3 shrink-0" />
@@ -569,7 +779,18 @@ const Consolidation = () => {
               <div className="bg-white rounded-xl shadow-sm border border-dashed border-gray-300 p-8 sm:p-10 text-center">
                 <Users className="w-10 h-10 text-gray-300 mx-auto mb-3" />
                 <p className="text-sm font-medium text-gray-700">No submissions found</p>
-                <p className="text-xs text-gray-500 mt-1">No one in {scopeLabel} has submitted this quarter's form yet.</p>
+                <p className="text-xs text-gray-500 mt-1">
+                  No one in {scopeLabel} has submitted this {isReports ? 'report' : "quarter's form"} yet.
+                </p>
+                {isReports && district !== 'all' && reportRolesOf(report).includes('mekhalaNazim') && (
+                  <p className="text-xs text-gray-500 mt-2">
+                    Mekhala Nazim reports cover a whole mekhala, so they count only under All Districts.
+                  </p>
+                )}
+              </div>
+            ) : questionBlocks.length === 0 ? (
+              <div className="bg-white rounded-xl shadow-sm border border-dashed border-gray-300 p-8 text-center text-xs text-gray-500">
+                This {isReports ? 'report' : 'form'} has no answers that can be consolidated.
               </div>
             ) : (
               <div className="space-y-3 sm:space-y-4">
@@ -641,12 +862,15 @@ const Consolidation = () => {
                           {row.ruknId && <span className="font-normal text-gray-500"> · {row.ruknId}</span>}
                         </p>
                         <p className="text-xs text-gray-500 truncate">
-                          {[row.district, row.area, row.unit].filter(Boolean).join(' › ')}
+                          {[row.district, row.area, row.unit].filter(Boolean).join(' › ') ||
+                            (row.mekhala ? `${row.mekhala} Mekhala` : '')}
                         </p>
                       </div>
                       <div className="flex-shrink-0 text-lg font-bold text-gray-900">{row.value}</div>
                       <button
-                        onClick={() => navigate(`/ihthisabi/submissions/${row._id}`)}
+                        onClick={() => navigate(isReports
+                          ? `/ihthisabi/admin/dynamic-forms/submissions/${row._id}`
+                          : `/ihthisabi/submissions/${row._id}`)}
                         className="flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#7B4FF2] text-white text-xs font-semibold hover:bg-[#6a3dd9] transition-colors"
                         title="View this rukn's complete submitted report"
                       >
