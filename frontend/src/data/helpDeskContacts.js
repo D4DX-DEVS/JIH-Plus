@@ -1,22 +1,5 @@
-export const PUBLIC_HELP_DESK_CONTACTS = [
-  {
-    id: 'member-applications',
-    topic: 'Member Applications',
-    description: 'Support for Rukn and Karkun application access and processing.',
-    // Two people, one per application type, so each number carries its own name.
-    phones: [
-      {
-        label: 'Karkun',
-        person: 'Ibrahim Mulla',
-        value: '+91 9447322439'
-      },
-      {
-        label: 'Rukn',
-        person: 'Najathullah K',
-        value: '+91 9946815337'
-      }
-    ]
-  },
+// Shown in this order. JIH Portal and Ihthisabi is the priority contact.
+const ALL_HELP_DESK_CONTACTS = [
   {
     id: 'ihthisabi-report',
     topic: 'JIH Portal and Ihthisabi',
@@ -45,8 +28,30 @@ export const PUBLIC_HELP_DESK_CONTACTS = [
         value: '+91 8281437581'
       }
     ]
+  },
+  {
+    id: 'member-applications',
+    // Hidden for now; drop this flag to show it again.
+    hidden: true,
+    topic: 'Member Applications',
+    description: 'Support for Rukn and Karkun application access and processing.',
+    // Two people, one per application type, so each number carries its own name.
+    phones: [
+      {
+        label: 'Karkun',
+        person: 'Ibrahim Mulla',
+        value: '+91 9447322439'
+      },
+      {
+        label: 'Rukn',
+        person: 'Najathullah K',
+        value: '+91 9946815337'
+      }
+    ]
   }
 ]
+
+export const PUBLIC_HELP_DESK_CONTACTS = ALL_HELP_DESK_CONTACTS.filter((contact) => !contact.hidden)
 
 export const IHTHISABI_HELP_DESK_CONTACTS = PUBLIC_HELP_DESK_CONTACTS.filter(
   (contact) => contact.id === 'ihthisabi-report'
