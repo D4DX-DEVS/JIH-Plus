@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft, Search, SlidersHorizontal, ChevronDown, MapPin, Users, MessageSquare,
-  Send, ArrowUpDown, X as CloseIcon, Inbox
+  Send, ArrowUpDown, X as CloseIcon, Inbox, Download
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { api } from '../../utils/ihthisabi/api'
@@ -54,6 +54,18 @@ const dayBoundary = (day, end) => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString()
 }
 
+// The URL's filters as API params. The list and the CSV export send the same ones.
+const apiFilters = (p) => {
+  const req = { sort: p.get('sort') || 'newest' }
+  ;['role', 'district', 'area', 'unit', 'reply'].forEach((k) => { if (p.get(k)) req[k] = p.get(k) })
+  if (p.get('q')) req.search = p.get('q')
+  const from = dayBoundary(p.get('from'), false)
+  const to = dayBoundary(p.get('to'), true)
+  if (from) req.from = from
+  if (to) req.to = to
+  return req
+}
+
 const ReplyMark = ({ replied, small }) => (
   <span className={`inline-flex items-center gap-1 font-medium leading-none ${small ? 'text-[10px]' : 'text-[11px]'} ${
     replied ? 'text-blue-500' : 'text-amber-600'
@@ -70,6 +82,7 @@ const ReportSubmissions = () => {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [searchInput, setSearchInput] = useState(params.get('q') || '')
 
   const get = (key) => params.get(key) || ''
@@ -96,13 +109,7 @@ const ReportSubmissions = () => {
   useEffect(() => {
     let cancelled = false
     const p = new URLSearchParams(query)
-    const req = { reportId: formId, limit: PAGE_SIZE, page: p.get('page') || 1, sort: p.get('sort') || 'newest' }
-    ;['role', 'district', 'area', 'unit', 'reply'].forEach((k) => { if (p.get(k)) req[k] = p.get(k) })
-    if (p.get('q')) req.search = p.get('q')
-    const from = dayBoundary(p.get('from'), false)
-    const to = dayBoundary(p.get('to'), true)
-    if (from) req.from = from
-    if (to) req.to = to
+    const req = { reportId: formId, limit: PAGE_SIZE, page: p.get('page') || 1, ...apiFilters(p) }
 
     setLoading(true)
     api.get('/ihthisabi/admin/report-submissions', { params: req })
@@ -121,6 +128,32 @@ const ReportSubmissions = () => {
   const activeFilterCount = FILTER_KEYS.filter((k) => k !== 'q' && get(k)).length
   const openSubmission = (id) => navigate(`/ihthisabi/admin/dynamic-forms/submissions/${id}`)
   const serialOf = (index) => ((pagination?.current || 1) - 1) * PAGE_SIZE + index + 1
+
+  // Every row matching the current filters and sort, not just this page.
+  const handleExport = async () => {
+    if (exporting) return
+    setExporting(true)
+    try {
+      const res = await api.get('/ihthisabi/admin/report-submissions/export', {
+        params: { reportId: formId, ...apiFilters(params), tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
+        responseType: 'blob'
+      })
+      const name = (report?.title || 'report').replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 60) || 'report'
+      const url = URL.createObjectURL(res.data)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${name} - submissions ${new Date().toISOString().slice(0, 10)}.csv`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+      toast.success('CSV exported')
+    } catch {
+      toast.error('Failed to export submissions')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const clearAll = () => {
     setSearchInput('')
@@ -145,19 +178,28 @@ const ReportSubmissions = () => {
 
         {/* Which report this is — the app bar only says "Report Management",
             so the report title stays visible on phones too. */}
-        <div className="mb-3 min-w-0">
-          <p className="hidden text-[11px] font-semibold uppercase tracking-wider text-gray-400 lg:block">Report Submissions</p>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <h1 className="min-w-0 max-w-full text-base font-bold leading-snug text-gray-900 [overflow-wrap:anywhere] lg:text-2xl">
-              {report?.title || 'Report'}
-            </h1>
-            {report && report.isActive === false && <span className="ih-chip bg-gray-100 text-gray-500">Inactive</span>}
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="hidden text-[11px] font-semibold uppercase tracking-wider text-gray-400 lg:block">Report Submissions</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h1 className="min-w-0 max-w-full text-base font-bold leading-snug text-gray-900 [overflow-wrap:anywhere] lg:text-2xl">
+                {report?.title || 'Report'}
+              </h1>
+              {report && report.isActive === false && <span className="ih-chip bg-gray-100 text-gray-500">Inactive</span>}
+            </div>
+            <p className="ih-page-subtitle">
+              {pagination && pagination.total !== data.total
+                ? `${pagination.total} of ${data.total} submissions match`
+                : `${data?.total ?? 0} submitted`}
+            </p>
           </div>
-          <p className="ih-page-subtitle">
-            {pagination && pagination.total !== data.total
-              ? `${pagination.total} of ${data.total} submissions match`
-              : `${data?.total ?? 0} submitted`}
-          </p>
+          <button onClick={handleExport} disabled={exporting || !pagination?.total}
+            className="btn-primary hidden shrink-0 gap-1.5 disabled:opacity-50 lg:inline-flex">
+            {exporting
+              ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+              : <Download className="w-4 h-4" />}
+            {exporting ? 'Exporting...' : 'Export CSV'}
+          </button>
         </div>
 
         {/* Search, sort and filters */}
@@ -185,6 +227,13 @@ const ReportSubmissions = () => {
               <SlidersHorizontal className="w-4 h-4" />
               {activeFilterCount > 0 && <span>{activeFilterCount}</span>}
               <ChevronDown className={`w-3 h-3 transition-transform duration-300 ${filtersOpen ? 'rotate-180' : ''}`} />
+            </button>
+            <button onClick={handleExport} disabled={exporting || !pagination?.total}
+              title="Export CSV" aria-label="Export CSV"
+              className="btn-primary h-[44px] w-[44px] min-h-0 shrink-0 p-0 disabled:opacity-50 sm:h-9 sm:w-9 lg:hidden">
+              {exporting
+                ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                : <Download className="w-4 h-4" />}
             </button>
           </div>
 

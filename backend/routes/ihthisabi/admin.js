@@ -1785,81 +1785,91 @@ const parseReportDate = (value) => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
+// One report's submitted rows placed by submitter, then filtered and sorted
+// from the query. The list pages them; the CSV export takes them all, with
+// their answers (`withAnswers`).
+const loadReportSubmissionRows = async (query, { withAnswers = false } = {}) => {
+  const { reportId, search, district, area, unit, role, reply, sort } = query;
+  if (!reportId || !mongoose.isValidObjectId(reportId)) return { status: 400, message: 'A valid reportId is required' };
+  const report = await DynamicReport.findById(reportId)
+    .select(`title description targetRoles isActive isPublished${withAnswers ? ' pages' : ''}`)
+    .lean();
+  if (!report) return { status: 404, message: 'Report not found' };
+
+  const submissions = await DynamicReportSubmission.find({ reportId: report._id, status: { $ne: 'draft' } })
+    .select(`submittedBy submittedRole submittedAt createdAt updatedAt reply${withAnswers ? ' formData' : ''}`)
+    .lean();
+  const people = await resolveReportSubmitters(submissions);
+
+  const rows = submissions.map((s) => {
+    const person = people.get(`${s.submittedRole}:${s.submittedBy}`) || {};
+    return {
+      _id: s._id,
+      submittedRole: s.submittedRole,
+      submittedAt: new Date(s.submittedAt || s.createdAt),
+      updatedAt: s.updatedAt,
+      replied: Boolean(s.reply?.message),
+      repliedAt: s.reply?.repliedAt || null,
+      name: person.name || '',
+      ruknId: person.ruknId || '',
+      district: person.district || '',
+      area: person.area || '',
+      unit: person.unit || '',
+      mekhala: person.mekhala || '',
+      ...(withAnswers && { formData: s.formData || {} })
+    };
+  });
+
+  // Location options come from where this report's submissions actually
+  // are (abroad countries included), cascading like the filters themselves.
+  const distinct = (list, key) => [...new Set(list.map((r) => r[key]).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+  const inDistrict = district ? rows.filter((r) => r.district === district) : [];
+  const inArea = district && area ? inDistrict.filter((r) => r.area === area) : [];
+  const facets = {
+    districts: distinct(rows, 'district'),
+    areas: distinct(inDistrict, 'area'),
+    units: distinct(inArea, 'unit')
+  };
+
+  const from = parseReportDate(query.from);
+  const to = parseReportDate(query.to);
+  const term = String(search || '').trim().toLowerCase();
+
+  const filtered = rows.filter((r) =>
+    (!district || r.district === district) &&
+    (!area || r.area === area) &&
+    (!unit || r.unit === unit) &&
+    (!role || r.submittedRole === role) &&
+    (reply !== 'replied' || r.replied) &&
+    (reply !== 'pending' || !r.replied) &&
+    (!from || r.submittedAt >= from) &&
+    (!to || r.submittedAt <= to) &&
+    (!term || [r.unit, r.name, r.ruknId, r.area, r.district, r.mekhala]
+      .some((v) => v && String(v).toLowerCase().includes(term))));
+
+  const sorter = REPORT_SUBMISSION_SORTERS[sort] || REPORT_SUBMISSION_SORTERS.newest;
+  filtered.sort((a, b) => sorter(a, b) || REPORT_SUBMISSION_SORTERS.newest(a, b));
+
+  return { report, total: rows.length, facets, filtered };
+};
+
 // @desc    One report's submissions with search, district/area/unit, role,
 //          reply and date filters, sorting and pagination
 // @route   GET /api/ihthisabi/admin/report-submissions?reportId=&search=&district=&area=&unit=&role=&reply=&from=&to=&sort=&page=&limit=
 // @access  Private (Admin only)
 router.get('/report-submissions', async (req, res) => {
   try {
-    const { reportId, search, district, area, unit, role, reply, sort } = req.query;
-    if (!reportId || !mongoose.isValidObjectId(reportId)) {
-      return res.status(400).json({ success: false, message: 'A valid reportId is required' });
-    }
-    const report = await DynamicReport.findById(reportId)
-      .select('title description targetRoles isActive isPublished')
-      .lean();
-    if (!report) return res.status(404).json({ success: false, message: 'Report not found' });
-
-    const submissions = await DynamicReportSubmission.find({ reportId: report._id, status: { $ne: 'draft' } })
-      .select('submittedBy submittedRole submittedAt createdAt updatedAt reply')
-      .lean();
-    const people = await resolveReportSubmitters(submissions);
-
-    const rows = submissions.map((s) => {
-      const person = people.get(`${s.submittedRole}:${s.submittedBy}`) || {};
-      return {
-        _id: s._id,
-        submittedRole: s.submittedRole,
-        submittedAt: new Date(s.submittedAt || s.createdAt),
-        updatedAt: s.updatedAt,
-        replied: Boolean(s.reply?.message),
-        repliedAt: s.reply?.repliedAt || null,
-        name: person.name || '',
-        ruknId: person.ruknId || '',
-        district: person.district || '',
-        area: person.area || '',
-        unit: person.unit || '',
-        mekhala: person.mekhala || ''
-      };
-    });
-
-    // Location options come from where this report's submissions actually
-    // are (abroad countries included), cascading like the filters themselves.
-    const distinct = (list, key) => [...new Set(list.map((r) => r[key]).filter(Boolean))]
-      .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
-    const inDistrict = district ? rows.filter((r) => r.district === district) : [];
-    const inArea = district && area ? inDistrict.filter((r) => r.area === area) : [];
-    const facets = {
-      districts: distinct(rows, 'district'),
-      areas: distinct(inDistrict, 'area'),
-      units: distinct(inArea, 'unit')
-    };
-
-    const from = parseReportDate(req.query.from);
-    const to = parseReportDate(req.query.to);
-    const term = String(search || '').trim().toLowerCase();
-
-    const filtered = rows.filter((r) =>
-      (!district || r.district === district) &&
-      (!area || r.area === area) &&
-      (!unit || r.unit === unit) &&
-      (!role || r.submittedRole === role) &&
-      (reply !== 'replied' || r.replied) &&
-      (reply !== 'pending' || !r.replied) &&
-      (!from || r.submittedAt >= from) &&
-      (!to || r.submittedAt <= to) &&
-      (!term || [r.unit, r.name, r.ruknId, r.area, r.district, r.mekhala]
-        .some((v) => v && String(v).toLowerCase().includes(term))));
-
-    const sorter = REPORT_SUBMISSION_SORTERS[sort] || REPORT_SUBMISSION_SORTERS.newest;
-    filtered.sort((a, b) => sorter(a, b) || REPORT_SUBMISSION_SORTERS.newest(a, b));
+    const result = await loadReportSubmissionRows(req.query);
+    if (result.status) return res.status(result.status).json({ success: false, message: result.message });
+    const { report, total, facets, filtered } = result;
 
     const { page, limit, skip } = parsePagination(req.query, 20);
     res.json({
       success: true,
       data: {
         report,
-        total: rows.length,
+        total,
         facets,
         submissions: filtered.slice(skip, skip + limit),
         pagination: buildPaginationMeta(filtered.length, page, limit)
@@ -1867,6 +1877,91 @@ router.get('/report-submissions', async (req, res) => {
     });
   } catch (error) {
     console.error('Report submissions list error:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+const REPORT_LAYOUT_TYPES = ['title', 'subtitle', 'note', 'html'];
+const REPORT_ROLE_LABELS = { rukn: 'Rukn', unitAdmin: 'Unit Admin', mekhalaNazim: 'Mekhala Nazim' };
+
+// One CSV column per answer. A table gets one column per input cell, named
+// "Field – Row" (plus " – Column" when it has more than one column).
+const reportExportColumns = (report) => reportFieldsOf(report)
+  .filter((field) => !REPORT_LAYOUT_TYPES.includes(field.type))
+  .flatMap((field) => {
+    const key = `field_${field.id}`;
+    const label = cleanReplyText(field.label) || `Field ${field.id}`;
+    if (field.type !== 'row') return [{ label, value: (formData) => formData[key] }];
+
+    const cols = (field.columnTitles || [])
+      .map((title, c) => ({ title: cleanReplyText(title) || `Column ${c + 1}`, c }))
+      .filter(({ c }) => field.columnMeta?.[c]?.kind !== 'static');
+    return (field.rowTitles || []).flatMap((rowTitle, r) => (
+      field.rowMeta?.[r]?.kind === 'static' ? [] : cols.map(({ title, c }) => ({
+        label: [label, cleanReplyText(rowTitle) || `Row ${r + 1}`, cols.length > 1 ? title : ''].filter(Boolean).join(' – '),
+        value: (formData) => formData[key]?.[r]?.[c]
+      }))
+    ));
+  });
+
+const csvAnswerText = (value) => {
+  if (value === null || value === undefined) return '';
+  if (Array.isArray(value)) return value.filter((v) => !isBlankAnswer(v)).join('; ');
+  if (typeof value === 'object') return JSON.stringify(value);
+  const text = String(value);
+  // Uploads can be stored inline as data: URLs, far too large for a cell
+  return text.startsWith('data:') ? '(uploaded file)' : text;
+};
+
+const csvCell = (value) => {
+  let text = value === null || value === undefined ? '' : String(value);
+  // Keep spreadsheet apps from running a typed-in answer as a formula;
+  // numbers and phone numbers ("-5", "+91 …") are left alone.
+  if (/^(?:[=@\t\r]|[+-](?![\d\s.]))/.test(text)) text = `'${text}`;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+
+// "2026-12-08 15:45" in the admin's own timezone (sent by the browser)
+const csvDateTime = (date, timeZone) => {
+  const opts = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false };
+  try {
+    return date.toLocaleString('sv-SE', { ...opts, timeZone: timeZone || 'Asia/Kolkata' });
+  } catch {
+    return date.toLocaleString('sv-SE', { ...opts, timeZone: 'Asia/Kolkata' });
+  }
+};
+
+// @desc    CSV of one report's submissions — the list's current filters and
+//          sort, every matching row, one column per answer
+// @route   GET /api/ihthisabi/admin/report-submissions/export?reportId=&…list filters…&tz=
+// @access  Private (Admin only)
+router.get('/report-submissions/export', async (req, res) => {
+  try {
+    const result = await loadReportSubmissionRows(req.query, { withAnswers: true });
+    if (result.status) return res.status(result.status).json({ success: false, message: result.message });
+    const { report, filtered } = result;
+
+    const answerColumns = reportExportColumns(report);
+    const withMekhala = filtered.some((r) => r.mekhala);
+    const header = ['#', 'Unit', 'Submitted by', 'Rukn ID', 'Role', 'District', 'Area',
+      ...(withMekhala ? ['Mekhala'] : []), 'Submitted', 'Replied', ...answerColumns.map((c) => c.label)];
+
+    const lines = [header.map(csvCell).join(',')];
+    filtered.forEach((r, i) => {
+      lines.push([
+        i + 1, r.unit, r.name, r.ruknId, REPORT_ROLE_LABELS[r.submittedRole] || r.submittedRole, r.district, r.area,
+        ...(withMekhala ? [r.mekhala] : []),
+        csvDateTime(r.submittedAt, req.query.tz), r.replied ? 'Yes' : 'No',
+        ...answerColumns.map((c) => csvAnswerText(c.value(r.formData)))
+      ].map(csvCell).join(','));
+    });
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="report-submissions.csv"');
+    // BOM so Excel reads the Malayalam text as UTF-8
+    res.send(`﻿${lines.join('\r\n')}`);
+  } catch (error) {
+    console.error('Report submissions export error:', error);
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
   }
 });
