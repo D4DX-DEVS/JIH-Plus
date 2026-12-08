@@ -161,27 +161,30 @@ const ReportSubmissions = () => {
   const openSubmission = (id) => navigate(`/ihthisabi/admin/dynamic-forms/submissions/${id}`)
   const serialOf = (index) => ((pagination?.current || 1) - 1) * PAGE_SIZE + index + 1
 
-  // Every row matching the current filters and sort, not just this page.
+  // Every row matching the current view's filters (and sort), not just this page.
   const handleExport = async () => {
     if (exporting) return
     setExporting(true)
     try {
-      const res = await api.get('/ihthisabi/admin/report-submissions/export', {
-        params: { reportId: formId, ...apiFilters(params), tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      const pending = view === 'pending'
+      const res = await api.get(`/ihthisabi/admin/report-submissions${pending ? '/pending' : ''}/export`, {
+        params: pending
+          ? { reportId: formId, ...pendingFilters(params) }
+          : { reportId: formId, ...apiFilters(params), tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
         responseType: 'blob'
       })
       const name = (report?.title || 'report').replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 60) || 'report'
       const url = URL.createObjectURL(res.data)
       const link = document.createElement('a')
       link.href = url
-      link.download = `${name} - submissions ${new Date().toISOString().slice(0, 10)}.csv`
+      link.download = `${name} - ${pending ? 'pending units' : 'submissions'} ${new Date().toISOString().slice(0, 10)}.csv`
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
       URL.revokeObjectURL(url)
       toast.success('CSV exported')
     } catch {
-      toast.error('Failed to export submissions')
+      toast.error('Failed to export')
     } finally {
       setExporting(false)
     }
@@ -229,15 +232,13 @@ const ReportSubmissions = () => {
                   : `${data?.total ?? 0} submitted`)}
             </p>
           </div>
-          {view === 'submitted' && (
-            <button onClick={handleExport} disabled={exporting || !pagination?.total}
-              className="btn-primary hidden shrink-0 gap-1.5 disabled:opacity-50 lg:inline-flex">
-              {exporting
-                ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                : <Download className="w-4 h-4" />}
-              {exporting ? 'Exporting...' : 'Export CSV'}
-            </button>
-          )}
+          <button onClick={handleExport} disabled={exporting || !ready || !pagination?.total}
+            className="btn-primary hidden shrink-0 gap-1.5 disabled:opacity-50 lg:inline-flex">
+            {exporting
+              ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+              : <Download className="w-4 h-4" />}
+            {exporting ? 'Exporting...' : 'Export CSV'}
+          </button>
         </div>
 
         {/* Submitted | Pending units — only for reports unit admins submit */}
@@ -286,15 +287,13 @@ const ReportSubmissions = () => {
               {activeFilterCount > 0 && <span>{activeFilterCount}</span>}
               <ChevronDown className={`w-3 h-3 transition-transform duration-300 ${filtersOpen ? 'rotate-180' : ''}`} />
             </button>
-            {view === 'submitted' && (
-              <button onClick={handleExport} disabled={exporting || !pagination?.total}
-                title="Export CSV" aria-label="Export CSV"
-                className="btn-primary h-[44px] w-[44px] min-h-0 shrink-0 p-0 disabled:opacity-50 sm:h-9 sm:w-9 lg:hidden">
-                {exporting
-                  ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  : <Download className="w-4 h-4" />}
-              </button>
-            )}
+            <button onClick={handleExport} disabled={exporting || !ready || !pagination?.total}
+              title="Export CSV" aria-label="Export CSV"
+              className="btn-primary h-[44px] w-[44px] min-h-0 shrink-0 p-0 disabled:opacity-50 sm:h-9 sm:w-9 lg:hidden">
+              {exporting
+                ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                : <Download className="w-4 h-4" />}
+            </button>
           </div>
 
           {/* Collapsed on mobile until toggled, always shown from sm: */}

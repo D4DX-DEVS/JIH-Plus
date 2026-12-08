@@ -1956,6 +1956,13 @@ const csvDateTime = (date, timeZone) => {
   }
 };
 
+const sendCsv = (res, filename, rows) => {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  // BOM so Excel reads the Malayalam text as UTF-8
+  res.send(`\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`);
+};
+
 // @desc    CSV of one report's submissions — the list's current filters and
 //          sort, every matching row, one column per answer
 // @route   GET /api/ihthisabi/admin/report-submissions/export?reportId=&…list filters…&tz=
@@ -1971,25 +1978,78 @@ router.get('/report-submissions/export', async (req, res) => {
     const header = ['#', 'Unit', 'Submitted by', 'Rukn ID', 'Role', 'District', 'Area',
       ...(withMekhala ? ['Mekhala'] : []), 'Submitted', 'Replied', ...answerColumns.map((c) => c.label)];
 
-    const lines = [header.map(csvCell).join(',')];
-    filtered.forEach((r, i) => {
-      lines.push([
-        i + 1, r.unit, r.name, r.ruknId, REPORT_ROLE_LABELS[r.submittedRole] || r.submittedRole, r.district, r.area,
-        ...(withMekhala ? [r.mekhala] : []),
-        csvDateTime(r.submittedAt, req.query.tz), r.replied ? 'Yes' : 'No',
-        ...answerColumns.map((c) => csvAnswerText(c.value(r.formData)))
-      ].map(csvCell).join(','));
-    });
-
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="report-submissions.csv"');
-    // BOM so Excel reads the Malayalam text as UTF-8
-    res.send(`﻿${lines.join('\r\n')}`);
+    sendCsv(res, 'report-submissions.csv', [header, ...filtered.map((r, i) => [
+      i + 1, r.unit, r.name, r.ruknId, REPORT_ROLE_LABELS[r.submittedRole] || r.submittedRole, r.district, r.area,
+      ...(withMekhala ? [r.mekhala] : []),
+      csvDateTime(r.submittedAt, req.query.tz), r.replied ? 'Yes' : 'No',
+      ...answerColumns.map((c) => csvAnswerText(c.value(r.formData)))
+    ])]);
   } catch (error) {
     console.error('Report submissions export error:', error);
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
   }
 });
+
+// Units whose unit admin hasn't submitted a unit admin report yet, filtered
+// from the query. The pending view lists them; the pending CSV writes them.
+const loadPendingReportUnits = async (query) => {
+  const { reportId, search, district, area, unit } = query;
+  if (!reportId || !mongoose.isValidObjectId(reportId)) return { status: 400, message: 'A valid reportId is required' };
+  const report = await DynamicReport.findById(reportId)
+    .select('title description targetRoles isActive isPublished')
+    .lean();
+  if (!report) return { status: 404, message: 'Report not found' };
+
+  const unitStatus = await loadReportUnitStatus(report);
+  if (!unitStatus) return { status: 400, message: 'Unit admins do not submit this report' };
+
+  // Placed exactly like submitted rows (drifted unit admin districts re-homed),
+  // so a district filter means the same units in both views.
+  const [people, total] = await Promise.all([
+    resolveReportSubmitters(unitStatus.admins.map((a) => ({ submittedRole: 'unitAdmin', submittedBy: a._id }))),
+    DynamicReportSubmission.countDocuments({ reportId: report._id, status: { $ne: 'draft' } })
+  ]);
+  const place = (a) => {
+    const p = people.get(`unitAdmin:${a._id}`) || {};
+    return { district: p.district || '', area: p.area || '', unit: p.unit || '' };
+  };
+
+  // Options cover every expected unit, not just pending ones, so a district
+  // picked in the submitted view is still listed here.
+  const allUnits = unitStatus.admins.map(place);
+  const distinct = (list, key) => [...new Set(list.map((r) => r[key]).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+  const inDistrict = district ? allUnits.filter((r) => r.district === district) : [];
+  const inArea = district && area ? inDistrict.filter((r) => r.area === area) : [];
+  const facets = {
+    districts: distinct(allUnits, 'district'),
+    areas: distinct(inDistrict, 'area'),
+    units: distinct(inArea, 'unit')
+  };
+
+  const term = String(search || '').trim().toLowerCase();
+  const units = unitStatus.pending
+    .map((a) => {
+      const p = people.get(`unitAdmin:${a._id}`) || {};
+      return {
+        _id: a._id,
+        name: p.name || '',
+        ruknId: p.ruknId || '',
+        contactNo: a.contactNo || '',
+        ...place(a),
+        draft: unitStatus.hasDraft(a._id)
+      };
+    })
+    .filter((r) =>
+      (!district || r.district === district) &&
+      (!area || r.area === area) &&
+      (!unit || r.unit === unit) &&
+      (!term || [r.unit, r.name, r.ruknId, r.area, r.district, r.contactNo]
+        .some((v) => v && String(v).toLowerCase().includes(term))))
+    .sort(REPORT_SUBMISSION_SORTERS.district);
+
+  return { report, total, unitSummary: unitStatus.summary, facets, units };
+};
 
 // @desc    Units whose unit admin hasn't submitted a unit admin report yet,
 //          with search and district/area/unit filters
@@ -1997,71 +2057,31 @@ router.get('/report-submissions/export', async (req, res) => {
 // @access  Private (Admin only)
 router.get('/report-submissions/pending', async (req, res) => {
   try {
-    const { reportId, search, district, area, unit } = req.query;
-    if (!reportId || !mongoose.isValidObjectId(reportId)) {
-      return res.status(400).json({ success: false, message: 'A valid reportId is required' });
-    }
-    const report = await DynamicReport.findById(reportId)
-      .select('title description targetRoles isActive isPublished')
-      .lean();
-    if (!report) return res.status(404).json({ success: false, message: 'Report not found' });
-
-    const unitStatus = await loadReportUnitStatus(report);
-    if (!unitStatus) {
-      return res.status(400).json({ success: false, message: 'Unit admins do not submit this report' });
-    }
-
-    // Placed exactly like submitted rows (drifted unit admin districts re-homed),
-    // so a district filter means the same units in both views.
-    const [people, total] = await Promise.all([
-      resolveReportSubmitters(unitStatus.admins.map((a) => ({ submittedRole: 'unitAdmin', submittedBy: a._id }))),
-      DynamicReportSubmission.countDocuments({ reportId: report._id, status: { $ne: 'draft' } })
-    ]);
-    const place = (a) => {
-      const p = people.get(`unitAdmin:${a._id}`) || {};
-      return { district: p.district || '', area: p.area || '', unit: p.unit || '' };
-    };
-
-    // Options cover every expected unit, not just pending ones, so a district
-    // picked in the submitted view is still listed here.
-    const allUnits = unitStatus.admins.map(place);
-    const distinct = (list, key) => [...new Set(list.map((r) => r[key]).filter(Boolean))]
-      .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
-    const inDistrict = district ? allUnits.filter((r) => r.district === district) : [];
-    const inArea = district && area ? inDistrict.filter((r) => r.area === area) : [];
-    const facets = {
-      districts: distinct(allUnits, 'district'),
-      areas: distinct(inDistrict, 'area'),
-      units: distinct(inArea, 'unit')
-    };
-
-    const term = String(search || '').trim().toLowerCase();
-    const units = unitStatus.pending
-      .map((a) => {
-        const p = people.get(`unitAdmin:${a._id}`) || {};
-        return {
-          _id: a._id,
-          name: p.name || '',
-          ruknId: p.ruknId || '',
-          contactNo: a.contactNo || '',
-          ...place(a),
-          draft: unitStatus.hasDraft(a._id)
-        };
-      })
-      .filter((r) =>
-        (!district || r.district === district) &&
-        (!area || r.area === area) &&
-        (!unit || r.unit === unit) &&
-        (!term || [r.unit, r.name, r.ruknId, r.area, r.district, r.contactNo]
-          .some((v) => v && String(v).toLowerCase().includes(term))))
-      .sort(REPORT_SUBMISSION_SORTERS.district);
-
-    res.json({
-      success: true,
-      data: { report, total, unitSummary: unitStatus.summary, facets, units }
-    });
+    const result = await loadPendingReportUnits(req.query);
+    if (result.status) return res.status(result.status).json({ success: false, message: result.message });
+    res.json({ success: true, data: result });
   } catch (error) {
     console.error('Report pending units error:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
+// @desc    CSV of the pending units, with the pending view's current filters
+// @route   GET /api/ihthisabi/admin/report-submissions/pending/export?reportId=&search=&district=&area=&unit=
+// @access  Private (Admin only)
+router.get('/report-submissions/pending/export', async (req, res) => {
+  try {
+    const result = await loadPendingReportUnits(req.query);
+    if (result.status) return res.status(result.status).json({ success: false, message: result.message });
+
+    sendCsv(res, 'pending-units.csv', [
+      ['#', 'Unit', 'Unit admin', 'Rukn ID', 'Contact', 'District', 'Area', 'Status'],
+      ...result.units.map((u, i) => [
+        i + 1, u.unit, u.name, u.ruknId, u.contactNo, u.district, u.area, u.draft ? 'Draft saved' : 'Not submitted'
+      ])
+    ]);
+  } catch (error) {
+    console.error('Report pending units export error:', error);
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
   }
 });
