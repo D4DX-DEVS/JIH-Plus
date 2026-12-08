@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft, Search, SlidersHorizontal, ChevronDown, MapPin, Users, MessageSquare,
-  Send, ArrowUpDown, X as CloseIcon, Inbox, Download
+  Send, ArrowUpDown, X as CloseIcon, Inbox, Download, Phone, CheckCircle2, Clock
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { api } from '../../utils/ihthisabi/api'
@@ -24,6 +24,11 @@ const SORTS = [
 
 // Every filter lives in the URL, so opening a submission and coming back keeps them.
 const FILTER_KEYS = ['q', 'role', 'district', 'area', 'unit', 'reply', 'from', 'to']
+// The pending units view only narrows by search and location.
+const PENDING_FILTER_KEYS = ['q', 'district', 'area', 'unit']
+
+// Keep the picked value listed even when the other view's data doesn't have it.
+const withCurrent = (options, value) => (value && !options.includes(value) ? [value, ...options] : options)
 
 // Unit admins and mekhala nazims report for a body, so the row leads with that
 // body's name; members report for themselves and lead with their own name.
@@ -66,6 +71,13 @@ const apiFilters = (p) => {
   return req
 }
 
+const pendingFilters = (p) => {
+  const req = {}
+  ;['district', 'area', 'unit'].forEach((k) => { if (p.get(k)) req[k] = p.get(k) })
+  if (p.get('q')) req.search = p.get('q')
+  return req
+}
+
 const ReplyMark = ({ replied, small }) => (
   <span className={`inline-flex items-center gap-1 font-medium leading-none ${small ? 'text-[10px]' : 'text-[11px]'} ${
     replied ? 'text-blue-500' : 'text-amber-600'
@@ -105,27 +117,47 @@ const ReportSubmissions = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchInput])
 
-  const query = params.toString()
+  const view = get('view') === 'pending' ? 'pending' : 'submitted'
+
+  // Pending units come back whole and are paged here, so turning a page
+  // there doesn't refetch.
+  const fetchKey = (() => {
+    const p = new URLSearchParams(params)
+    if (p.get('view') === 'pending') p.delete('page')
+    return p.toString()
+  })()
   useEffect(() => {
     let cancelled = false
-    const p = new URLSearchParams(query)
-    const req = { reportId: formId, limit: PAGE_SIZE, page: p.get('page') || 1, ...apiFilters(p) }
+    const p = new URLSearchParams(fetchKey)
+    const pending = p.get('view') === 'pending'
+    const req = pending
+      ? { reportId: formId, ...pendingFilters(p) }
+      : { reportId: formId, limit: PAGE_SIZE, page: p.get('page') || 1, ...apiFilters(p) }
 
     setLoading(true)
-    api.get('/ihthisabi/admin/report-submissions', { params: req })
-      .then((res) => { if (!cancelled) setData(res.data.data) })
+    api.get(`/ihthisabi/admin/report-submissions${pending ? '/pending' : ''}`, { params: req })
+      .then((res) => { if (!cancelled) setData({ ...res.data.data, view: pending ? 'pending' : 'submitted' }) })
       .catch((err) => { if (!cancelled) toast.error(err.response?.data?.message || 'Failed to load submissions') })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [formId, query])
+  }, [formId, fetchKey])
 
   const report = data?.report
-  const submissions = data?.submissions || []
-  const pagination = data?.pagination
+  const unitSummary = data?.unitSummary
+  // Data still belongs to the other view right after switching
+  const ready = data?.view === view
+  const submissions = ready && view === 'submitted' ? data.submissions : []
+  const pendingUnits = ready && view === 'pending' ? data.units : []
+  const pagePending = Math.max(Number(get('page')) || 1, 1)
+  const pagination = view === 'pending'
+    ? { current: pagePending, pages: Math.max(Math.ceil(pendingUnits.length / PAGE_SIZE), 1), total: pendingUnits.length, limit: PAGE_SIZE }
+    : data?.pagination
+  const pendingPage = pendingUnits.slice((pagePending - 1) * PAGE_SIZE, pagePending * PAGE_SIZE)
   const facets = data?.facets || { districts: [], areas: [], units: [] }
   const targetRoles = report?.targetRoles?.length ? report.targetRoles : ['rukn', 'unitAdmin']
   const multiRole = targetRoles.length > 1
-  const activeFilterCount = FILTER_KEYS.filter((k) => k !== 'q' && get(k)).length
+  const viewKeys = view === 'pending' ? PENDING_FILTER_KEYS : FILTER_KEYS
+  const activeFilterCount = viewKeys.filter((k) => k !== 'q' && get(k)).length
   const openSubmission = (id) => navigate(`/ihthisabi/admin/dynamic-forms/submissions/${id}`)
   const serialOf = (index) => ((pagination?.current || 1) - 1) * PAGE_SIZE + index + 1
 
@@ -157,7 +189,7 @@ const ReportSubmissions = () => {
 
   const clearAll = () => {
     setSearchInput('')
-    setFilter(Object.fromEntries(FILTER_KEYS.map((k) => [k, ''])))
+    setFilter(Object.fromEntries(viewKeys.map((k) => [k, ''])))
   }
 
   if (!data && loading) {
@@ -188,19 +220,45 @@ const ReportSubmissions = () => {
               {report && report.isActive === false && <span className="ih-chip bg-gray-100 text-gray-500">Inactive</span>}
             </div>
             <p className="ih-page-subtitle">
-              {pagination && pagination.total !== data.total
-                ? `${pagination.total} of ${data.total} submissions match`
-                : `${data?.total ?? 0} submitted`}
+              {view === 'pending' && unitSummary
+                ? (ready && pendingUnits.length !== unitSummary.pending
+                  ? `${pendingUnits.length} of ${unitSummary.pending} pending units match`
+                  : `${unitSummary.pending} of ${unitSummary.expected} units haven't submitted`)
+                : (ready && pagination && pagination.total !== data.total
+                  ? `${pagination.total} of ${data.total} submissions match`
+                  : `${data?.total ?? 0} submitted`)}
             </p>
           </div>
-          <button onClick={handleExport} disabled={exporting || !pagination?.total}
-            className="btn-primary hidden shrink-0 gap-1.5 disabled:opacity-50 lg:inline-flex">
-            {exporting
-              ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-              : <Download className="w-4 h-4" />}
-            {exporting ? 'Exporting...' : 'Export CSV'}
-          </button>
+          {view === 'submitted' && (
+            <button onClick={handleExport} disabled={exporting || !pagination?.total}
+              className="btn-primary hidden shrink-0 gap-1.5 disabled:opacity-50 lg:inline-flex">
+              {exporting
+                ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                : <Download className="w-4 h-4" />}
+              {exporting ? 'Exporting...' : 'Export CSV'}
+            </button>
+          )}
         </div>
+
+        {/* Submitted | Pending units — only for reports unit admins submit */}
+        {unitSummary && (
+          <div className="ih-pill-tabs mb-3" role="tablist" aria-label="Report submission views">
+            {[
+              { key: 'submitted', label: 'Submitted', count: data.total, icon: CheckCircle2 },
+              { key: 'pending', label: 'Pending units', count: unitSummary.pending, icon: Clock }
+            ].map((tab) => {
+              const Icon = tab.icon
+              return (
+                <button key={tab.key} type="button" role="tab" aria-selected={view === tab.key}
+                  onClick={() => setFilter({ view: tab.key === 'pending' ? 'pending' : '' })}
+                  className={`ih-pill-tab ${view === tab.key ? 'ih-pill-tab-active' : ''}`}>
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{tab.label} · {tab.count}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         {/* Search, sort and filters */}
         <div className="ih-surface mb-3 p-2.5 sm:p-3">
@@ -228,26 +286,30 @@ const ReportSubmissions = () => {
               {activeFilterCount > 0 && <span>{activeFilterCount}</span>}
               <ChevronDown className={`w-3 h-3 transition-transform duration-300 ${filtersOpen ? 'rotate-180' : ''}`} />
             </button>
-            <button onClick={handleExport} disabled={exporting || !pagination?.total}
-              title="Export CSV" aria-label="Export CSV"
-              className="btn-primary h-[44px] w-[44px] min-h-0 shrink-0 p-0 disabled:opacity-50 sm:h-9 sm:w-9 lg:hidden">
-              {exporting
-                ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                : <Download className="w-4 h-4" />}
-            </button>
+            {view === 'submitted' && (
+              <button onClick={handleExport} disabled={exporting || !pagination?.total}
+                title="Export CSV" aria-label="Export CSV"
+                className="btn-primary h-[44px] w-[44px] min-h-0 shrink-0 p-0 disabled:opacity-50 sm:h-9 sm:w-9 lg:hidden">
+                {exporting
+                  ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  : <Download className="w-4 h-4" />}
+              </button>
+            )}
           </div>
 
           {/* Collapsed on mobile until toggled, always shown from sm: */}
           <div className={`${filtersOpen ? 'grid' : 'hidden'} mt-2 grid-cols-2 gap-2 sm:!grid sm:grid-cols-3 lg:grid-cols-4`}>
-            <div className="relative">
-              <ArrowUpDown className="ih-filter-icon" />
-              <select value={get('sort') || 'newest'} onChange={(e) => setFilter({ sort: e.target.value === 'newest' ? '' : e.target.value })}
-                aria-label="Sort" className="ih-filter-select truncate text-[13px] sm:text-sm">
-                {SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </div>
+            {view === 'submitted' && (
+              <div className="relative">
+                <ArrowUpDown className="ih-filter-icon" />
+                <select value={get('sort') || 'newest'} onChange={(e) => setFilter({ sort: e.target.value === 'newest' ? '' : e.target.value })}
+                  aria-label="Sort" className="ih-filter-select truncate text-[13px] sm:text-sm">
+                  {SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </div>
+            )}
 
-            {multiRole && (
+            {view === 'submitted' && multiRole && (
               <div className="relative">
                 <Users className="ih-filter-icon" />
                 <select value={get('role')} onChange={(e) => setFilter({ role: e.target.value })}
@@ -263,7 +325,7 @@ const ReportSubmissions = () => {
               <select value={get('district')} onChange={(e) => setFilter({ district: e.target.value, area: '', unit: '' })}
                 aria-label="District" className="ih-filter-select truncate text-[13px] sm:text-sm">
                 <option value="">All Districts</option>
-                {facets.districts.map((d) => <option key={d} value={d}>{d}</option>)}
+                {withCurrent(facets.districts, get('district')).map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
 
@@ -272,7 +334,7 @@ const ReportSubmissions = () => {
               <select value={get('area')} onChange={(e) => setFilter({ area: e.target.value, unit: '' })}
                 disabled={!get('district')} aria-label="Area" className="ih-filter-select truncate text-[13px] sm:text-sm">
                 <option value="">All Areas</option>
-                {facets.areas.map((a) => <option key={a} value={a}>{a}</option>)}
+                {withCurrent(facets.areas, get('area')).map((a) => <option key={a} value={a}>{a}</option>)}
               </select>
             </div>
 
@@ -281,33 +343,37 @@ const ReportSubmissions = () => {
               <select value={get('unit')} onChange={(e) => setFilter({ unit: e.target.value })}
                 disabled={!get('area')} aria-label="Unit" className="ih-filter-select truncate text-[13px] sm:text-sm">
                 <option value="">All Units</option>
-                {facets.units.map((u) => <option key={u} value={u}>{u}</option>)}
+                {withCurrent(facets.units, get('unit')).map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
             </div>
 
-            <div className="relative">
-              <MessageSquare className="ih-filter-icon" />
-              <select value={get('reply')} onChange={(e) => setFilter({ reply: e.target.value })}
-                aria-label="Reply status" className="ih-filter-select truncate text-[13px] sm:text-sm">
-                <option value="">All replies</option>
-                <option value="replied">Replied</option>
-                <option value="pending">Not replied</option>
-              </select>
-            </div>
+            {view === 'submitted' && (
+              <>
+                <div className="relative">
+                  <MessageSquare className="ih-filter-icon" />
+                  <select value={get('reply')} onChange={(e) => setFilter({ reply: e.target.value })}
+                    aria-label="Reply status" className="ih-filter-select truncate text-[13px] sm:text-sm">
+                    <option value="">All replies</option>
+                    <option value="replied">Replied</option>
+                    <option value="pending">Not replied</option>
+                  </select>
+                </div>
 
-            <label className="relative block">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-gray-400">From</span>
-              <input type="date" value={get('from')} max={get('to') || undefined}
-                onChange={(e) => setFilter({ from: e.target.value })}
-                className="ih-filter-select pl-12 pr-2 text-[13px] sm:text-sm" />
-            </label>
+                <label className="relative block">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-gray-400">From</span>
+                  <input type="date" value={get('from')} max={get('to') || undefined}
+                    onChange={(e) => setFilter({ from: e.target.value })}
+                    className="ih-filter-select pl-12 pr-2 text-[13px] sm:text-sm" />
+                </label>
 
-            <label className="relative block">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-gray-400">To</span>
-              <input type="date" value={get('to')} min={get('from') || undefined}
-                onChange={(e) => setFilter({ to: e.target.value })}
-                className="ih-filter-select pl-10 pr-2 text-[13px] sm:text-sm" />
-            </label>
+                <label className="relative block">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-gray-400">To</span>
+                  <input type="date" value={get('to')} min={get('from') || undefined}
+                    onChange={(e) => setFilter({ to: e.target.value })}
+                    className="ih-filter-select pl-10 pr-2 text-[13px] sm:text-sm" />
+                </label>
+              </>
+            )}
 
             {(activeFilterCount > 0 || get('q')) && (
               <button onClick={clearAll}
@@ -322,7 +388,108 @@ const ReportSubmissions = () => {
 
         {/* Results */}
         <div className={`ih-surface overflow-hidden transition-opacity ${loading ? 'opacity-60' : ''}`}>
-          {submissions.length === 0 ? (
+          {!ready ? (
+            <div className="flex items-center justify-center py-16">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+            </div>
+          ) : view === 'pending' ? (
+            pendingUnits.length === 0 ? (
+              <div className="px-4 py-8 text-center sm:py-12">
+                <CheckCircle2 className="w-9 h-9 text-green-300 mx-auto mb-2" />
+                <h3 className="text-sm font-medium text-gray-900 mb-1">
+                  {unitSummary?.pending ? 'No pending units match' : 'Every unit has submitted'}
+                </h3>
+                <p className="text-xs text-gray-500">
+                  {unitSummary?.pending
+                    ? 'Try adjusting your search or filter criteria.'
+                    : 'All active unit admins have sent this report in.'}
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Desktop table */}
+                <div className="hidden lg:block">
+                  <ResponsiveTable className="w-full table-fixed">
+                    <thead className="bg-gray-50 border-b border-gray-200">
+                      <tr>
+                        <th className="px-4 py-2 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider w-12">#</th>
+                        <th className="px-4 py-2 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider w-72">Unit / Unit admin</th>
+                        <th className="px-4 py-2 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider">Location</th>
+                        <th className="px-4 py-2 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider w-40">Contact</th>
+                        <th className="px-4 py-2 text-left text-[11px] font-medium text-gray-500 uppercase tracking-wider w-32">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {pendingPage.map((u, index) => (
+                        <tr key={u._id} className="hover:bg-gray-50">
+                          <td className="px-4 py-2.5 whitespace-nowrap text-xs text-gray-500 font-medium">{serialOf(index)}</td>
+                          <td className="px-4 py-2.5">
+                            <div className="flex items-center min-w-0">
+                              <div className="w-8 h-8 shrink-0 bg-red-100 rounded-full flex items-center justify-center mr-3">
+                                <span className="text-xs font-medium text-red-600">{(u.unit || u.name || '?').charAt(0).toUpperCase()}</span>
+                              </div>
+                              <div className="min-w-0">
+                                <div className="truncate text-sm font-semibold text-gray-900" title={u.unit}>{u.unit || 'Unknown unit'}</div>
+                                <div className="truncate text-xs text-gray-500">{[u.name, u.ruknId].filter(Boolean).join(' · ')}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5 whitespace-nowrap">
+                            <div className="flex items-center text-xs text-gray-600 min-w-0">
+                              <MapPin className="w-3.5 h-3.5 mr-1 flex-shrink-0" />
+                              <span className="truncate">{[u.district, u.area].filter(Boolean).join(' - ') || '—'}</span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5 whitespace-nowrap text-xs">
+                            {u.contactNo
+                              ? <a href={`tel:${u.contactNo.replace(/[^\d+]/g, '')}`} className="text-primary hover:underline">{u.contactNo}</a>
+                              : <span className="text-gray-400">—</span>}
+                          </td>
+                          <td className="px-4 py-2.5 whitespace-nowrap">
+                            {u.draft
+                              ? <span className="ih-chip ih-chip-dot bg-amber-50 text-amber-700">Draft saved</span>
+                              : <span className="ih-chip ih-chip-dot bg-red-50 text-red-600">Not submitted</span>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </ResponsiveTable>
+                </div>
+
+                {/* Mobile rows */}
+                <div className="lg:hidden ih-list">
+                  {pendingPage.map((u, index) => (
+                    <div key={u._id} className="ih-list-row ih-list-row-roomy">
+                      <span className="w-5 shrink-0 text-[11px] font-medium text-gray-300">{serialOf(index)}</span>
+                      <div className="ih-avatar h-9 w-9 bg-red-100 text-red-600">
+                        {(u.unit || u.name || '?').charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="ih-list-title">{u.unit || 'Unknown unit'}</div>
+                        <div className="mt-0.5 text-[11px] text-gray-500 leading-tight [overflow-wrap:anywhere]">
+                          {[u.name, u.ruknId].filter(Boolean).join(' · ')}
+                        </div>
+                        <div className="ih-list-meta mt-1 flex items-center gap-1">
+                          <MapPin className="w-3 h-3 shrink-0 opacity-60" />
+                          <span className="truncate">{[u.district, u.area].filter(Boolean).join(' - ') || '—'}</span>
+                        </div>
+                        {u.draft && <span className="ih-chip ih-chip-dot mt-1.5 bg-amber-50 text-amber-700">Draft saved</span>}
+                      </div>
+                      {u.contactNo && (
+                        <a href={`tel:${u.contactNo.replace(/[^\d+]/g, '')}`} aria-label={`Call ${u.name || u.unit}`}
+                          className="ih-icon-btn bg-green-50 text-green-700">
+                          <Phone className="w-4 h-4" />
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <Pagination pagination={pagination} onPageChange={(n) => setFilter({ page: String(n) })}
+                  itemLabel="units" />
+              </>
+            )
+          ) : submissions.length === 0 ? (
             <div className="px-4 py-8 text-center sm:py-12">
               <Inbox className="w-9 h-9 text-gray-300 mx-auto mb-2" />
               <h3 className="text-sm font-medium text-gray-900 mb-1">
