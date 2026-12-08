@@ -1753,6 +1753,124 @@ router.get('/consolidation/reports/top', async (req, res) => {
   }
 });
 
+// ── Report submissions list ──────────────────────────────────────────────────
+// One report's submitted (non-draft) submissions, each placed by its submitter
+// exactly like the report consolidation above. Location lives only on the
+// submitter record, so search, filters, sorting and paging run in JS over the
+// resolved rows rather than in a Mongo query.
+
+// Blank values sort after every named one, whichever direction is asked for.
+const byReportText = (key, dir = 1) => (a, b) => {
+  const x = key(a);
+  const y = key(b);
+  if (!x || !y) return (x ? 0 : 1) - (y ? 0 : 1);
+  return dir * x.localeCompare(y, 'en', { sensitivity: 'base' });
+};
+
+const REPORT_SUBMISSION_SORTERS = {
+  newest: (a, b) => b.submittedAt - a.submittedAt,
+  oldest: (a, b) => a.submittedAt - b.submittedAt,
+  // Mekhala nazims report for a mekhala, which stands in for the unit name
+  unit: byReportText((r) => r.unit || r.mekhala),
+  'unit-desc': byReportText((r) => r.unit || r.mekhala, -1),
+  district: (a, b) => byReportText((r) => r.district)(a, b)
+    || byReportText((r) => r.area)(a, b)
+    || byReportText((r) => r.unit)(a, b),
+  name: byReportText((r) => r.name)
+};
+
+const parseReportDate = (value) => {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+// @desc    One report's submissions with search, district/area/unit, role,
+//          reply and date filters, sorting and pagination
+// @route   GET /api/ihthisabi/admin/report-submissions?reportId=&search=&district=&area=&unit=&role=&reply=&from=&to=&sort=&page=&limit=
+// @access  Private (Admin only)
+router.get('/report-submissions', async (req, res) => {
+  try {
+    const { reportId, search, district, area, unit, role, reply, sort } = req.query;
+    if (!reportId || !mongoose.isValidObjectId(reportId)) {
+      return res.status(400).json({ success: false, message: 'A valid reportId is required' });
+    }
+    const report = await DynamicReport.findById(reportId)
+      .select('title description targetRoles isActive isPublished')
+      .lean();
+    if (!report) return res.status(404).json({ success: false, message: 'Report not found' });
+
+    const submissions = await DynamicReportSubmission.find({ reportId: report._id, status: { $ne: 'draft' } })
+      .select('submittedBy submittedRole submittedAt createdAt updatedAt reply')
+      .lean();
+    const people = await resolveReportSubmitters(submissions);
+
+    const rows = submissions.map((s) => {
+      const person = people.get(`${s.submittedRole}:${s.submittedBy}`) || {};
+      return {
+        _id: s._id,
+        submittedRole: s.submittedRole,
+        submittedAt: new Date(s.submittedAt || s.createdAt),
+        updatedAt: s.updatedAt,
+        replied: Boolean(s.reply?.message),
+        repliedAt: s.reply?.repliedAt || null,
+        name: person.name || '',
+        ruknId: person.ruknId || '',
+        district: person.district || '',
+        area: person.area || '',
+        unit: person.unit || '',
+        mekhala: person.mekhala || ''
+      };
+    });
+
+    // Location options come from where this report's submissions actually
+    // are (abroad countries included), cascading like the filters themselves.
+    const distinct = (list, key) => [...new Set(list.map((r) => r[key]).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+    const inDistrict = district ? rows.filter((r) => r.district === district) : [];
+    const inArea = district && area ? inDistrict.filter((r) => r.area === area) : [];
+    const facets = {
+      districts: distinct(rows, 'district'),
+      areas: distinct(inDistrict, 'area'),
+      units: distinct(inArea, 'unit')
+    };
+
+    const from = parseReportDate(req.query.from);
+    const to = parseReportDate(req.query.to);
+    const term = String(search || '').trim().toLowerCase();
+
+    const filtered = rows.filter((r) =>
+      (!district || r.district === district) &&
+      (!area || r.area === area) &&
+      (!unit || r.unit === unit) &&
+      (!role || r.submittedRole === role) &&
+      (reply !== 'replied' || r.replied) &&
+      (reply !== 'pending' || !r.replied) &&
+      (!from || r.submittedAt >= from) &&
+      (!to || r.submittedAt <= to) &&
+      (!term || [r.unit, r.name, r.ruknId, r.area, r.district, r.mekhala]
+        .some((v) => v && String(v).toLowerCase().includes(term))));
+
+    const sorter = REPORT_SUBMISSION_SORTERS[sort] || REPORT_SUBMISSION_SORTERS.newest;
+    filtered.sort((a, b) => sorter(a, b) || REPORT_SUBMISSION_SORTERS.newest(a, b));
+
+    const { page, limit, skip } = parsePagination(req.query, 20);
+    res.json({
+      success: true,
+      data: {
+        report,
+        total: rows.length,
+        facets,
+        submissions: filtered.slice(skip, skip + limit),
+        pagination: buildPaginationMeta(filtered.length, page, limit)
+      }
+    });
+  } catch (error) {
+    console.error('Report submissions list error:', error);
+    res.status(500).json({ success: false, message: 'Server error', error: error.message });
+  }
+});
+
 // @desc    Simple endpoint to check raw submission counts
 // @route   GET /api/admin/debug/raw-counts
 // @access  Private (Admin only)

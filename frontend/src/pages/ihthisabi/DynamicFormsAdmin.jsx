@@ -98,7 +98,6 @@ const DynamicFormsAdmin = () => {
     if (location.pathname.includes('/create')) return 'editor';
     if (location.pathname.endsWith('/edit')) return 'editor';
     if (location.pathname.includes('/submissions/') && submissionId) return 'submissionDetail';
-    if (location.pathname.includes('/submissions')) return 'submissions';
     if (formId) return 'formDetail';
     return 'list';
   }, [location.pathname, submissionId, formId]);
@@ -128,10 +127,6 @@ const DynamicFormsAdmin = () => {
   const [isPublished, setIsPublished] = useState(false);
   const [savingForm, setSavingForm] = useState(false);
   const [lockedStructure, setLockedStructure] = useState(false);
-
-  // Submissions
-  const [submissions, setSubmissions] = useState([]);
-  const [roleFilter, setRoleFilter] = useState('');
 
   // Submission detail
   const [submission, setSubmission] = useState(null);
@@ -195,21 +190,6 @@ const DynamicFormsAdmin = () => {
     }
   }, [isEdit, formId]);
 
-  const fetchSubmissions = useCallback(async () => {
-    if (!formId) return;
-    try {
-      setLoading(true);
-      const params = { reportId: formId, limit: 100 };
-      if (roleFilter) params.role = roleFilter;
-      const res = await api.get('/ihthisabi/dynamic-reports/submissions', { params });
-      setSubmissions(res.data.data || []);
-    } catch {
-      toast.error('Failed to load submissions');
-    } finally {
-      setLoading(false);
-    }
-  }, [formId, roleFilter]);
-
   const fetchSubmissionDetail = useCallback(async () => {
     if (!submissionId) return;
     try {
@@ -239,7 +219,6 @@ const DynamicFormsAdmin = () => {
 
   useEffect(() => { if (mode === 'list') fetchForms(); }, [mode, fetchForms]);
   useEffect(() => { if (mode === 'editor') loadIntoEditor(); }, [mode, loadIntoEditor]);
-  useEffect(() => { if (mode === 'submissions') fetchSubmissions(); }, [mode, fetchSubmissions]);
   useEffect(() => { if (mode === 'submissionDetail') fetchSubmissionDetail(); }, [mode, fetchSubmissionDetail]);
   useEffect(() => { if (mode === 'formDetail') fetchFormDetail(); }, [mode, fetchFormDetail]);
 
@@ -739,73 +718,6 @@ const DynamicFormsAdmin = () => {
                 </div>
               )}
             </>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // ── Submissions list ────────────────────────────────────────────────────────
-  if (mode === 'submissions') {
-    return (
-      <div className="ih-screen bg-gray-50">
-        <div className="ih-page-shell max-w-5xl">
-          <button onClick={() => navigate('/ihthisabi/admin/dynamic-forms')}
-            className="mb-3 inline-flex items-center gap-1.5 py-2 text-xs font-medium text-gray-500 transition-colors hover:text-gray-900 sm:text-sm">
-            <ArrowLeft className="w-4 h-4" /> Back to Reports
-          </button>
-
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <div className="hidden min-w-0 lg:block">
-              <h1 className="ih-page-title">Submissions</h1>
-              <p className="ih-page-subtitle">{submissions.length} submitted</p>
-            </div>
-            <div className="relative w-full sm:w-auto">
-              <Users className="ih-filter-icon" />
-              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="ih-filter-select">
-                <option value="">All roles</option>
-                {TARGET_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-              </select>
-            </div>
-          </div>
-
-          {loading ? <Loader /> : submissions.length === 0 ? (
-            <div className="ih-surface px-4 py-8 text-center sm:py-12">
-              <Inbox className="w-9 h-9 text-gray-300 mx-auto mb-2" />
-              <h3 className="text-sm font-medium text-gray-900 mb-1">No submissions yet</h3>
-              <p className="text-xs text-gray-500">Submissions appear here once the target users send them in.</p>
-            </div>
-          ) : (
-            <div className="ih-section-card ih-list overflow-hidden">
-              {submissions.map((s) => {
-                const scope = s.submittedBy?.mekhala || s.submittedBy?.unit;
-                return (
-                  <button key={s._id}
-                    onClick={() => navigate(`/ihthisabi/admin/dynamic-forms/submissions/${s._id}`)}
-                    className="ih-list-row w-full text-left">
-                    <span className="ih-avatar bg-primary/10 text-primary">
-                      {(s.submittedBy?.name || '?').charAt(0).toUpperCase()}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5">
-                        <span className="ih-list-title min-w-0">{s.submittedBy?.name || s.submittedBy?.ruknId || 'Unknown'}</span>
-                        <span className="ih-chip bg-gray-100 text-gray-600">{ROLE_LABEL[s.submittedRole] || s.submittedRole}</span>
-                      </span>
-                      <span className="ih-list-meta mt-1 block">
-                        {s.submittedBy?.ruknId ? `${s.submittedBy.ruknId}${scope ? ` · ${scope}` : ''}` : scope || '—'}
-                      </span>
-                      <span className="ih-list-meta mt-0.5 block">
-                        {s.createdAt ? new Date(s.createdAt).toLocaleString() : '-'}
-                      </span>
-                    </span>
-                    {s.reply?.message && (
-                      <span className="ih-chip bg-green-50 text-green-700"><MessageSquare className="w-3 h-3" /> Replied</span>
-                    )}
-                    <Eye className="w-4 h-4 shrink-0 text-gray-300" />
-                  </button>
-                );
-              })}
-            </div>
           )}
         </div>
       </div>
