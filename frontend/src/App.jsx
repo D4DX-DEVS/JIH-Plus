@@ -27,6 +27,7 @@ import DistrictAreaDetails from './pages/ihthisabi/DistrictAreaDetails';
 import AlternativeSubmissionForm from './pages/ihthisabi/AlternativeSubmissionForm';
 import FormManagement from './pages/ihthisabi/FormManagement';
 import DynamicFormsAdmin from './pages/ihthisabi/DynamicFormsAdmin';
+import ReportSubmissions from './pages/ihthisabi/ReportSubmissions';
 import MekhalaNazimManagement from './pages/ihthisabi/MekhalaNazimManagement';
 import AssignedReports from './pages/ihthisabi/AssignedReports';
 import IhthisabiHelpDeskPage from './pages/ihthisabi/HelpDeskPage';
@@ -491,7 +492,7 @@ const IhthisabiRoutes = () => {
           path="/admin/dynamic-forms/:formId/submissions"
           element={
             <ProtectedRoute allowedRoles={['admin']}>
-              <DynamicFormsAdmin />
+              <ReportSubmissions />
             </ProtectedRoute>
           }
         />
