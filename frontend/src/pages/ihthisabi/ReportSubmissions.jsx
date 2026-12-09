@@ -8,6 +8,7 @@ import toast from 'react-hot-toast'
 import { api } from '../../utils/ihthisabi/api'
 import ResponsiveTable from '../../components/tables/ResponsiveTable.jsx'
 import Pagination from '../../components/ihthisabi/Pagination'
+import { REPORT_SCOPES } from '../../utils/ihthisabi/reportScopes'
 
 const PAGE_SIZE = 20
 
@@ -78,17 +79,24 @@ const pendingFilters = (p) => {
   return req
 }
 
-const ReplyMark = ({ replied, small }) => (
+// The admin's "Reply" is a call to action; district and unit admins can't
+// reply, so they just see that no reply has come yet.
+const ReplyMark = ({ replied, small, readOnly }) => (
   <span className={`inline-flex items-center gap-1 font-medium leading-none ${small ? 'text-[10px]' : 'text-[11px]'} ${
-    replied ? 'text-blue-500' : 'text-amber-600'
+    replied ? 'text-blue-500' : readOnly ? 'text-gray-400' : 'text-amber-600'
   }`}>
-    {replied ? <MessageSquare className={small ? 'w-2.5 h-2.5' : 'w-3 h-3'} /> : <Send className={small ? 'w-2.5 h-2.5' : 'w-3 h-3'} />}
-    {replied ? 'Replied' : 'Reply'}
+    {replied || readOnly ? <MessageSquare className={small ? 'w-2.5 h-2.5' : 'w-3 h-3'} /> : <Send className={small ? 'w-2.5 h-2.5' : 'w-3 h-3'} />}
+    {replied ? 'Replied' : readOnly ? 'No reply' : 'Reply'}
   </span>
 )
 
-const ReportSubmissions = () => {
-  const { formId } = useParams()
+// One report's submissions. `scope` picks the portal: the admin's covers every
+// submitter; a district or unit admin's only their own district or unit.
+const ReportSubmissions = ({ scope = 'admin' }) => {
+  const cfg = REPORT_SCOPES[scope]
+  // The admin's route names the report :formId, the other portals' :reportId
+  const { formId: adminFormId, reportId } = useParams()
+  const formId = reportId || adminFormId
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [data, setData] = useState(null)
@@ -135,12 +143,12 @@ const ReportSubmissions = () => {
       : { reportId: formId, limit: PAGE_SIZE, page: p.get('page') || 1, ...apiFilters(p) }
 
     setLoading(true)
-    api.get(`/ihthisabi/admin/report-submissions${pending ? '/pending' : ''}`, { params: req })
+    api.get(`${cfg.api}${pending ? '/pending' : ''}`, { params: req })
       .then((res) => { if (!cancelled) setData({ ...res.data.data, view: pending ? 'pending' : 'submitted' }) })
       .catch((err) => { if (!cancelled) toast.error(err.response?.data?.message || 'Failed to load submissions') })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [formId, fetchKey])
+  }, [cfg.api, formId, fetchKey])
 
   const report = data?.report
   const unitSummary = data?.unitSummary
@@ -158,7 +166,7 @@ const ReportSubmissions = () => {
   const multiRole = targetRoles.length > 1
   const viewKeys = view === 'pending' ? PENDING_FILTER_KEYS : FILTER_KEYS
   const activeFilterCount = viewKeys.filter((k) => k !== 'q' && get(k)).length
-  const openSubmission = (id) => navigate(`/ihthisabi/admin/dynamic-forms/submissions/${id}`)
+  const openSubmission = (id) => navigate(cfg.submission(id))
   const serialOf = (index) => ((pagination?.current || 1) - 1) * PAGE_SIZE + index + 1
 
   // Every row matching the current view's filters (and sort), not just this page.
@@ -167,7 +175,7 @@ const ReportSubmissions = () => {
     setExporting(true)
     try {
       const pending = view === 'pending'
-      const res = await api.get(`/ihthisabi/admin/report-submissions${pending ? '/pending' : ''}/export`, {
+      const res = await api.get(`${cfg.api}${pending ? '/pending' : ''}/export`, {
         params: pending
           ? { reportId: formId, ...pendingFilters(params) }
           : { reportId: formId, ...apiFilters(params), tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
@@ -206,7 +214,7 @@ const ReportSubmissions = () => {
   return (
     <div className="ih-screen bg-gray-50">
       <div className="ih-page-shell">
-        <button onClick={() => navigate('/ihthisabi/admin/dynamic-forms')}
+        <button onClick={() => navigate(cfg.list)}
           className="mb-2 inline-flex items-center gap-1.5 py-2 text-xs font-medium text-gray-500 transition-colors hover:text-gray-900 sm:text-sm">
           <ArrowLeft className="w-4 h-4" /> Back to Reports
         </button>
@@ -268,7 +276,7 @@ const ReportSubmissions = () => {
               <Search className="ih-filter-icon" />
               <input
                 type="text"
-                placeholder="Search unit, name or Rukn ID..."
+                placeholder={cfg.searchPlaceholder}
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 className="ih-field h-[44px] pr-3 text-base sm:h-9 sm:text-sm"
@@ -319,32 +327,39 @@ const ReportSubmissions = () => {
               </div>
             )}
 
-            <div className="relative">
-              <MapPin className="ih-filter-icon" />
-              <select value={get('district')} onChange={(e) => setFilter({ district: e.target.value, area: '', unit: '' })}
-                aria-label="District" className="ih-filter-select truncate text-[13px] sm:text-sm">
-                <option value="">All Districts</option>
-                {withCurrent(facets.districts, get('district')).map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
-            </div>
+            {cfg.levels.includes('district') && (
+              <div className="relative">
+                <MapPin className="ih-filter-icon" />
+                <select value={get('district')} onChange={(e) => setFilter({ district: e.target.value, area: '', unit: '' })}
+                  aria-label="District" className="ih-filter-select truncate text-[13px] sm:text-sm">
+                  <option value="">All Districts</option>
+                  {withCurrent(facets.districts, get('district')).map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </div>
+            )}
 
-            <div className="relative">
-              <MapPin className="ih-filter-icon" />
-              <select value={get('area')} onChange={(e) => setFilter({ area: e.target.value, unit: '' })}
-                disabled={!get('district')} aria-label="Area" className="ih-filter-select truncate text-[13px] sm:text-sm">
-                <option value="">All Areas</option>
-                {withCurrent(facets.areas, get('area')).map((a) => <option key={a} value={a}>{a}</option>)}
-              </select>
-            </div>
+            {cfg.levels.includes('area') && (
+              <div className="relative">
+                <MapPin className="ih-filter-icon" />
+                <select value={get('area')} onChange={(e) => setFilter({ area: e.target.value, unit: '' })}
+                  disabled={cfg.levels.includes('district') && !get('district')} aria-label="Area"
+                  className="ih-filter-select truncate text-[13px] sm:text-sm">
+                  <option value="">All Areas</option>
+                  {withCurrent(facets.areas, get('area')).map((a) => <option key={a} value={a}>{a}</option>)}
+                </select>
+              </div>
+            )}
 
-            <div className="relative">
-              <MapPin className="ih-filter-icon" />
-              <select value={get('unit')} onChange={(e) => setFilter({ unit: e.target.value })}
-                disabled={!get('area')} aria-label="Unit" className="ih-filter-select truncate text-[13px] sm:text-sm">
-                <option value="">All Units</option>
-                {withCurrent(facets.units, get('unit')).map((u) => <option key={u} value={u}>{u}</option>)}
-              </select>
-            </div>
+            {cfg.levels.includes('unit') && (
+              <div className="relative">
+                <MapPin className="ih-filter-icon" />
+                <select value={get('unit')} onChange={(e) => setFilter({ unit: e.target.value })}
+                  disabled={!get('area')} aria-label="Unit" className="ih-filter-select truncate text-[13px] sm:text-sm">
+                  <option value="">All Units</option>
+                  {withCurrent(facets.units, get('unit')).map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
+              </div>
+            )}
 
             {view === 'submitted' && (
               <>
@@ -543,7 +558,7 @@ const ReportSubmissions = () => {
                             <span className="ih-chip bg-gray-100 text-gray-600">{ROLE_LABEL[s.submittedRole] || s.submittedRole}</span>
                           </td>
                         )}
-                        <td className="px-4 py-2.5 whitespace-nowrap"><ReplyMark replied={s.replied} /></td>
+                        <td className="px-4 py-2.5 whitespace-nowrap"><ReplyMark replied={s.replied} readOnly={scope !== 'admin'} /></td>
                         <td className="px-4 py-2.5 whitespace-nowrap text-xs text-gray-600">{formatDate(s.submittedAt)}</td>
                       </tr>
                     ))}
@@ -572,7 +587,7 @@ const ReportSubmissions = () => {
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-2">
                       {multiRole && <span className="ih-chip bg-gray-100 text-gray-600">{ROLE_LABEL[s.submittedRole] || s.submittedRole}</span>}
-                      <ReplyMark replied={s.replied} small />
+                      <ReplyMark replied={s.replied} small readOnly={scope !== 'admin'} />
                     </div>
                   </div>
                 ))}

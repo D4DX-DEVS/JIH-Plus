@@ -28,6 +28,8 @@ import AlternativeSubmissionForm from './pages/ihthisabi/AlternativeSubmissionFo
 import FormManagement from './pages/ihthisabi/FormManagement';
 import DynamicFormsAdmin from './pages/ihthisabi/DynamicFormsAdmin';
 import ReportSubmissions from './pages/ihthisabi/ReportSubmissions';
+import ScopedReports from './pages/ihthisabi/ScopedReports';
+import ScopedReportSubmission from './pages/ihthisabi/ScopedReportSubmission';
 import MekhalaNazimManagement from './pages/ihthisabi/MekhalaNazimManagement';
 import AssignedReports from './pages/ihthisabi/AssignedReports';
 import IhthisabiHelpDeskPage from './pages/ihthisabi/HelpDeskPage';
@@ -400,6 +402,32 @@ const IhthisabiRoutes = () => {
             </ProtectedRoute>
           }
         />
+
+        {/* Unit Admin — Report Management submissions from the unit's members */}
+        <Route
+          path="/unitadmin/member-reports"
+          element={
+            <ProtectedRoute allowedRoles={['unitAdmin']}>
+              <ScopedReports scope="unitAdmin" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/unitadmin/member-reports/:reportId"
+          element={
+            <ProtectedRoute allowedRoles={['unitAdmin']}>
+              <ReportSubmissions scope="unitAdmin" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/unitadmin/member-reports/submissions/:submissionId"
+          element={
+            <ProtectedRoute allowedRoles={['unitAdmin']}>
+              <ScopedReportSubmission scope="unitAdmin" />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/districtadmin"
           element={
@@ -429,6 +457,32 @@ const IhthisabiRoutes = () => {
           element={
             <ProtectedRoute allowedRoles={['districtAdmin']}>
               <DistrictAreaDetails />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* District Admin — Report Management submissions from the district's members and unit admins */}
+        <Route
+          path="/districtadmin/reports"
+          element={
+            <ProtectedRoute allowedRoles={['districtAdmin']}>
+              <ScopedReports scope="districtAdmin" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/districtadmin/reports/:reportId"
+          element={
+            <ProtectedRoute allowedRoles={['districtAdmin']}>
+              <ReportSubmissions scope="districtAdmin" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/districtadmin/reports/submissions/:submissionId"
+          element={
+            <ProtectedRoute allowedRoles={['districtAdmin']}>
+              <ScopedReportSubmission scope="districtAdmin" />
             </ProtectedRoute>
           }
         />
