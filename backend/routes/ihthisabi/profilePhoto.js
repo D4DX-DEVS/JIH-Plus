@@ -1,5 +1,6 @@
 const express = require('express');
 const multer = require('multer');
+const sharp = require('sharp');
 const ProfilePhoto = require('../../models/ihthisabi/ProfilePhoto');
 const { protect, authorize } = require('../../middlewares/ihthisabi/auth');
 const { uploadToDigitalOcean, deleteFromDigitalOcean } = require('../../middlewares/digitalOceanCdn');
@@ -12,6 +13,11 @@ const { uploadToDigitalOcean, deleteFromDigitalOcean } = require('../../middlewa
 const router = express.Router();
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+// What is stored on Spaces: a square (1:1) JPEG, at most 800 x 800, under 300 KB.
+const MAX_STORED_BYTES = 300 * 1024;
+const PHOTO_SIDE = 800;
+const MIN_PHOTO_SIDE = 100;
+const JPEG_QUALITIES = [86, 80, 74, 68, 62];
 const PHOTO_ROLES = new Set(['rukn', 'unitAdmin', 'districtAdmin', 'mekhalaNazim']);
 
 const upload = multer({
@@ -35,6 +41,57 @@ const ruknIdOf = (req) => {
   if (!PHOTO_ROLES.has(req.user?.role)) return null;
   const id = String(req.user?.ruknId || '').trim();
   return id || null;
+};
+
+const photoError = (message) => Object.assign(new Error(message), { status: 400 });
+
+// Every stored photo is compressed here, whatever the client sent: EXIF
+// rotation applied, centre-cropped to 1:1 (the photo editor already sends a
+// square), transparency put on white, metadata such as GPS stripped. Starts at
+// high quality and only steps down quality, then size, until under 300 KB.
+const compressPhoto = async (buffer) => {
+  let meta;
+  try {
+    meta = await sharp(buffer, { failOn: 'error' }).metadata();
+  } catch (error) {
+    throw photoError('This photo could not be read. Please choose another image.');
+  }
+  const turned = (meta.orientation || 1) >= 5; // EXIF 5-8 swap width and height
+  const width = turned ? meta.height : meta.width;
+  const height = turned ? meta.width : meta.height;
+  if (!width || !height) throw photoError('This photo could not be read. Please choose another image.');
+  if (Math.min(width, height) < MIN_PHOTO_SIDE) {
+    throw photoError('This photo is too small. Please choose a clearer photo.');
+  }
+
+  const side = Math.min(width, height, PHOTO_SIDE);
+  let square;
+  try {
+    square = await sharp(buffer, { failOn: 'error' })
+      .rotate()
+      .resize(side, side, { fit: 'cover', position: 'centre' })
+      .flatten({ background: '#ffffff' })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+  } catch (error) {
+    throw photoError('This photo could not be read. Please choose another image.');
+  }
+  const raw = { width: square.info.width, height: square.info.height, channels: square.info.channels };
+
+  // 800 -> 640 -> 512 ... ; by ~200 px any JPEG is far below the limit.
+  const sides = [side];
+  while (sides[sides.length - 1] > 200) sides.push(Math.round(sides[sides.length - 1] * 0.8));
+
+  for (const size of sides) {
+    for (const quality of JPEG_QUALITIES) {
+      const out = await sharp(square.data, { raw })
+        .resize(size, size)
+        .jpeg({ quality, mozjpeg: true })
+        .toBuffer();
+      if (out.length <= MAX_STORED_BYTES) return out;
+    }
+  }
+  throw new Error('Could not compress the photo under the size limit');
 };
 
 const present = (doc) => (doc ? { url: doc.url, updatedAt: doc.updatedAt } : null);
@@ -111,14 +168,22 @@ router.post('/', protect, receivePhoto, async (req, res) => {
     return res.status(400).json({ success: false, message: 'Please choose a photo to upload' });
   }
 
-  const mimetype = detectImageType(req.file.buffer);
-  if (!mimetype) {
+  if (!detectImageType(req.file.buffer)) {
     return res.status(400).json({ success: false, message: 'Only JPG, PNG or WebP photos are allowed' });
+  }
+
+  let compressed;
+  try {
+    compressed = await compressPhoto(req.file.buffer);
+  } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
+    console.error('Profile photo compress error:', error);
+    return res.status(500).json({ success: false, message: 'Could not process this photo. Please try another one.' });
   }
 
   let url;
   try {
-    url = await uploadToDigitalOcean(req.file.buffer, req.file.originalname, mimetype);
+    url = await uploadToDigitalOcean(compressed, 'profile-photo.jpg', 'image/jpeg');
   } catch (error) {
     console.error('Profile photo upload error:', error);
     return res.status(502).json({ success: false, message: 'Photo upload failed. Please try again.' });
