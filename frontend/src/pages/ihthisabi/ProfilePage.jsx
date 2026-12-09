@@ -3,6 +3,7 @@ import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { api } from '../../utils/ihthisabi/api'
 import { User, Copy, Check, Calendar, MapPin, Shield, Mail, Phone, Loader2, CheckCircle2, XCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
+import ProfilePhotoCard from '../../components/ihthisabi/ProfilePhotoCard'
 
 const ProfilePage = () => {
   const { user: authUser } = useAuth()
@@ -160,6 +161,9 @@ const ProfilePage = () => {
           </div>
         </div>
       </div>
+
+      {/* Mandatory profile photo (RUKN ID holders only) */}
+      <ProfilePhotoCard name={user?.name} />
 
       {/* Profile Details Card */}
       <div className="bg-white rounded-lg sm:rounded-xl shadow-sm border border-gray-100 p-3 sm:p-6">

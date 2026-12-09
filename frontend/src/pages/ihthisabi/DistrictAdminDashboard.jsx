@@ -2,6 +2,7 @@ import ResponsiveTable from "../../components/tables/ResponsiveTable.jsx";
 import React, { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../utils/ihthisabi/api'
+import ProfilePhotoBanner from '../../components/ihthisabi/ProfilePhotoBanner'
 import {
   Users,
   FileText,
@@ -461,6 +462,8 @@ const DistrictAdminDashboard = () => {
           <span className="truncate">{district || 'Loading district…'}</span>
         </p>
       </div>
+
+      <ProfilePhotoBanner className="mb-3 print:hidden" />
 
       {/* Tabs — one scrolling row of pills; short labels on phones. */}
       <div className="ih-pill-tabs mb-3 print:hidden" role="tablist" aria-label="Dashboard sections">

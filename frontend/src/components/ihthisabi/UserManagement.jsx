@@ -8,6 +8,8 @@ import ConfirmationModal from './ConfirmationModal'
 import MemberFormModal, { LocationSelects } from './MemberFormModal'
 import { MemberCategoryBadge } from './MemberCategoryControl'
 import Pagination from './Pagination'
+import RuknPhoto from './RuknPhoto'
+import { useRuknPhotos } from '../../hooks/useRuknPhotos'
 import {
   Upload,
   UserPlus,
@@ -55,6 +57,7 @@ const UserManagement = () => {
   const [deleteAllLoading, setDeleteAllLoading] = useState(false)
   const [showUnitAdminsOnly, setShowUnitAdminsOnly] = useState(false)
   const [unitAdmins, setUnitAdmins] = useState([])
+  const photoOf = useRuknPhotos((showUnitAdminsOnly ? unitAdmins : users).map((row) => row.ruknId))
   const [unitAdminPagination, setUnitAdminPagination] = useState({
     current: 1,
     pages: 1,
@@ -628,7 +631,12 @@ const UserManagement = () => {
                         {admin.ruknId}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {admin.name}
+                        <span className="inline-flex items-center gap-2">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-[11px] font-semibold text-primary">
+                            <RuknPhoto url={photoOf(admin.ruknId)?.url} fallback={(admin.name || 'U').charAt(0).toUpperCase()} />
+                          </span>
+                          {admin.name}
+                        </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {admin.unit}
@@ -671,6 +679,9 @@ const UserManagement = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         <span className="inline-flex items-center gap-2">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-[11px] font-semibold text-primary">
+                            <RuknPhoto url={photoOf(user.ruknId)?.url} fallback={(user.name || 'U').charAt(0).toUpperCase()} />
+                          </span>
                           {user.name}
                           <MemberCategoryBadge category={user.memberCategory} />
                         </span>
@@ -743,8 +754,8 @@ const UserManagement = () => {
                 aria-label={`View ${showUnitAdminsOnly ? 'unit admin' : 'user'} ${row.name || row.ruknId || ''}`}
                 className="ih-list-row cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
               >
-                <div className="ih-avatar bg-primary/10 text-primary">
-                  {(row.name || 'U').charAt(0).toUpperCase()}
+                <div className="ih-avatar overflow-hidden bg-primary/10 text-primary">
+                  <RuknPhoto url={photoOf(row.ruknId)?.url} fallback={(row.name || 'U').charAt(0).toUpperCase()} />
                 </div>
 
                 <div className="min-w-0 flex-1">

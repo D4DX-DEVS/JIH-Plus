@@ -51,6 +51,7 @@ const ihthisabiDistrictAdminRoutes = require('./routes/ihthisabi/districtAdmin')
 const ihthisabiDynamicReportRoutes = require('./routes/ihthisabi/dynamicReports');
 const ihthisabiApplicationFormRoutes = require('./routes/ihthisabi/applicationForm');
 const ihthisabiMasterDataRoutes = require('./routes/ihthisabi/masterData');
+const ihthisabiProfilePhotoRoutes = require('./routes/ihthisabi/profilePhoto');
 
 // Import MEMBERS APPLICATION routes (Rukn / Karkun)
 const membersAuthRoutes = require('./routes/members/auth');
@@ -96,6 +97,14 @@ ihthisabiConnection.on('connected', async () => {
     initializeIhthisabiAutoAlternativeScheduler();
   } catch (indexErr) {
     console.error('Error syncing IHTHISABI User indexes:', indexErr);
+  }
+
+  // bufferCommands is off on this connection, so build the one-photo-per-RUKN-ID
+  // unique index here, once the connection is open.
+  try {
+    await require('./models/ihthisabi/ProfilePhoto').createIndexes();
+  } catch (indexErr) {
+    console.error('Error building IHTHISABI ProfilePhoto indexes:', indexErr);
   }
 });
 
@@ -173,6 +182,7 @@ app.use('/api/ihthisabi/admin', ihthisabiAdminRoutes);
 app.use('/api/ihthisabi/dynamic-reports', ihthisabiDynamicReportRoutes);
 app.use('/api/ihthisabi/application-forms', ihthisabiApplicationFormRoutes);
 app.use('/api/ihthisabi/admin/master-data', ihthisabiMasterDataRoutes);
+app.use('/api/ihthisabi/profile-photo', ihthisabiProfilePhotoRoutes);
 app.use('/api/location', ihthisabiLocationRoutes);
 app.use('/api/unitadmin', ihthisabiUnitAdminRoutes);
 app.use('/api/districtadmin', ihthisabiDistrictAdminRoutes);
