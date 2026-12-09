@@ -16,6 +16,7 @@ const {
 const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
 const { buildOwnerMatch } = require('../../utils/submissionOwnerMatch');
 const { applyMemberCategory, isValidCategoryInput } = require('../../utils/memberCategory');
+const { registerReportSubmissionRoutes } = require('../../utils/ihthisabiReportSubmissions');
 
 
 const router = express.Router();
@@ -2090,5 +2091,32 @@ router.get('/alternative-submissions', protect, async (req, res) => {
     });
   }
 });
+
+// ── Report Management submissions ────────────────────────────────────────────
+// Reports members submit, limited to this unit's members: the same roster as
+// the Unit Members page (abroad members belong to their abroad unit admin).
+// The unit admin's own report submissions stay under My Reports.
+const unitReportScope = async (req, res) => {
+  if (req.user.role !== 'unitAdmin') {
+    res.status(403).json({ success: false, message: 'Access denied. Unit admin access required.' });
+    return null;
+  }
+  const unitAdmin = await UnitAdmin.findById(req.user.userId);
+  if (!unitAdmin) {
+    res.status(404).json({ success: false, message: 'Unit admin not found' });
+    return null;
+  }
+  const { memberQuery } = await getUnitAdminScope(unitAdmin);
+  const memberIds = new Set((await User.find(memberQuery).distinct('_id')).map(String));
+  return {
+    roles: ['rukn'],
+    includes: ({ id }) => memberIds.has(id),
+    withinDistrict: true,
+    publishedOnly: true
+  };
+};
+
+// GET /api/unitadmin/reports, /report-submissions{,/export,/pending,/pending/export,/:id}
+registerReportSubmissionRoutes(router, { middleware: [protect], resolveScope: unitReportScope, scoped: true });
 
 module.exports = router;

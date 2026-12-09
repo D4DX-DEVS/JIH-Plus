@@ -12,6 +12,7 @@ const {
   getPeriodDisplay
 } = require('../../utils/quarterHelper');
 const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
+const { registerReportSubmissionRoutes } = require('../../utils/ihthisabiReportSubmissions');
 
 const router = express.Router();
 
@@ -937,5 +938,26 @@ router.get('/alternative-submissions', protect, async (req, res) => {
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
+
+// ── Report Management submissions ────────────────────────────────────────────
+// Members and unit admins of this district, placed by their own records like
+// the admin's report submissions (unit admins with a drifted district string
+// re-homed; abroad members sit under their abroad country, so never here).
+// Mekhala nazims sit above districts and are not shown.
+const districtReportScope = async (req, res) => {
+  const districtAdmin = await requireDistrictAdmin(req, res);
+  if (!districtAdmin) return null;
+  // Same names the district's member and submission lists match
+  const names = buildLocationVariants(districtAdmin.district).map((v) => v.toLowerCase());
+  return {
+    roles: ['rukn', 'unitAdmin'],
+    includes: ({ person }) => names.includes(String(person.district || '').trim().toLowerCase()),
+    withinDistrict: true,
+    publishedOnly: true
+  };
+};
+
+// GET /api/districtadmin/reports, /report-submissions{,/export,/pending,/pending/export,/:id}
+registerReportSubmissionRoutes(router, { middleware: [protect], resolveScope: districtReportScope, scoped: true });
 
 module.exports = router;
