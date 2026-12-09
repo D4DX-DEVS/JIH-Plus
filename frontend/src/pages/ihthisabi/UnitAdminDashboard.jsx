@@ -22,6 +22,7 @@ import {
   Star
 } from 'lucide-react'
 import Pagination from '../../components/ihthisabi/Pagination'
+import ProfilePhotoBanner from '../../components/ihthisabi/ProfilePhotoBanner'
 import MemberCategoryControl, { MemberCategoryBadge } from '../../components/ihthisabi/MemberCategoryControl'
 import toast from 'react-hot-toast'
 
@@ -493,6 +494,8 @@ const UnitAdminDashboard = () => {
             <span className="truncate">{unit || 'Loading unit…'}</span>
           </p>
         </div>
+
+        <ProfilePhotoBanner className="mb-3 sm:mb-6" />
 
         {/* Stats Cards */}
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-4 mb-3 sm:mb-6">

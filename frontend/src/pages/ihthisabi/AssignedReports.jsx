@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../../utils/ihthisabi/api'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import DynamicFormRenderer from '../../components/reportRenderer/DynamicFormRenderer'
+import ProfilePhotoBanner from '../../components/ihthisabi/ProfilePhotoBanner'
 import toast from 'react-hot-toast'
 import { FileText, ArrowLeft, Eye, Pencil, MessageSquare } from 'lucide-react'
 
@@ -139,6 +140,8 @@ function ReportsList() {
             {scope ? `${scope} — ` : ''}reports assigned to you by the admin
           </p>
         </div>
+
+        {user?.role === 'mekhalaNazim' && <ProfilePhotoBanner className="mb-3" />}
 
         {loading ? <Spinner /> : reports.length === 0 ? (
           <div className="ih-surface px-4 py-8 text-center sm:py-12">

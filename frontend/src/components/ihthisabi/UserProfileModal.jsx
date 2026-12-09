@@ -4,6 +4,8 @@ import { api } from '../../utils/ihthisabi/api'
 import { X, User, Phone, Mail, MapPin, Building2, Calendar, CheckCircle2, XCircle, Loader2, Users, FileText, Globe, Save, HeartPulse } from 'lucide-react'
 import toast from 'react-hot-toast'
 import MemberCategoryControl, { MemberCategoryBadge } from './MemberCategoryControl'
+import RuknPhoto from './RuknPhoto'
+import { useRuknPhotos } from '../../hooks/useRuknPhotos'
 
 const UserProfileModal = ({ userId, isOpen, onClose }) => {
   const navigate = useNavigate()
@@ -20,6 +22,9 @@ const UserProfileModal = ({ userId, isOpen, onClose }) => {
   // Report category (Aged / Patient) edit state
   const [categoryEdit, setCategoryEdit] = useState(null)
   const [categorySaving, setCategorySaving] = useState(false)
+  const photoOf = useRuknPhotos(user?.ruknId ? [user.ruknId] : [])
+  const photoUrl = user ? photoOf(user.ruknId)?.url : null
+  const AvatarBox = photoUrl ? 'a' : 'div'
 
   useEffect(() => {
     if (isOpen && userId) {
@@ -142,9 +147,17 @@ const UserProfileModal = ({ userId, isOpen, onClose }) => {
               <div className="bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 rounded-xl p-4 -mx-4 mb-4">
                 <div className="flex items-center space-x-3">
                   <div className="relative flex-shrink-0">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center text-white text-lg font-bold shadow-md ring-2 ring-white">
-                      {user.name?.charAt(0)?.toUpperCase() || user.username?.charAt(0)?.toUpperCase() || 'U'}
-                    </div>
+                    {/* Profile photo when uploaded (tap to open full size), else the initial */}
+                    <AvatarBox
+                      {...(photoUrl ? { href: photoUrl, target: '_blank', rel: 'noopener noreferrer', title: 'Open full photo' } : {})}
+                      className="w-12 h-12 overflow-hidden rounded-xl bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center text-white text-lg font-bold shadow-md ring-2 ring-white"
+                    >
+                      <RuknPhoto
+                        url={photoUrl}
+                        alt={`${user.name || 'Member'} profile photo`}
+                        fallback={user.name?.charAt(0)?.toUpperCase() || user.username?.charAt(0)?.toUpperCase() || 'U'}
+                      />
+                    </AvatarBox>
                     <div className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-white ${
                       user.isActive ? 'bg-green-500' : 'bg-red-500'
                     }`}></div>

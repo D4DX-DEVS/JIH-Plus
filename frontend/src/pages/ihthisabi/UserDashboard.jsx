@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { api } from '../../utils/ihthisabi/api'
 import ConfirmationModal from '../../components/ihthisabi/ConfirmationModal'
 import Pagination from '../../components/ihthisabi/Pagination'
+import ProfilePhotoBanner from '../../components/ihthisabi/ProfilePhotoBanner'
 import { 
   FileText, 
   Calendar, 
@@ -283,6 +284,8 @@ const UserDashboard = () => {
             Submit Form
           </button>
         </div>
+
+        <ProfilePhotoBanner className="mb-3 sm:mb-6" />
 
         {/* Stats Cards */}
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-4 mb-3 sm:mb-6">
