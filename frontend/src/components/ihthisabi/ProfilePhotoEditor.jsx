@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import { AlertCircle, Crosshair, Loader2, Maximize, Minimize, Minus, Plus, Upload, X } from 'lucide-react'
 
 // Profile photos are square (1:1). The editor exports at most 800 x 800; the
-// server compresses whatever arrives to a JPEG under 300 KB.
+// server replaces the background with white and compresses whatever arrives
+// to a JPEG under 300 KB.
 const OUTPUT_SIDE = 800
 const MIN_OUTPUT_SIDE = 200
 const MAX_ZOOM = 4
@@ -288,6 +289,7 @@ const ProfilePhotoEditor = ({ image, saving, progress, error, onCancel, onSave }
 
           <p id={hintId} className="mt-2 text-center text-xs text-gray-600">
             Keep your face inside the circle. Drag to move, pinch or slide to zoom.
+            The background is replaced with white when you save.
           </p>
 
           <div className="mt-3 flex items-center gap-2">
@@ -349,7 +351,9 @@ const ProfilePhotoEditor = ({ image, saving, progress, error, onCancel, onSave }
             {saving ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                {progress > 0 && progress < 100 ? `Uploading ${progress}%` : 'Saving…'}
+                {progress > 0 && progress < 100
+                  ? `Uploading ${progress}%`
+                  : progress === 100 ? 'Removing background…' : 'Saving…'}
               </>
             ) : (
               <>

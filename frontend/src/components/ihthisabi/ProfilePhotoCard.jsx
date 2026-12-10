@@ -6,7 +6,8 @@ import { useIhthisabiProfilePhoto } from '../../hooks/useIhthisabiProfilePhoto'
 import ProfilePhotoEditor from './ProfilePhotoEditor'
 
 // Any phone photo up to this size can be picked; the editor crops it to a
-// square in the browser and the server compresses it under 300 KB.
+// square in the browser and the server replaces the background with white and
+// compresses it under 300 KB.
 const MAX_SOURCE_BYTES = 30 * 1024 * 1024
 const MIN_SIDE = 100
 
@@ -22,7 +23,7 @@ const readImage = (file) => new Promise((resolve, reject) => {
   img.src = src
 })
 
-const PHOTO_SPECS = ['1:1 square photo', 'JPG, PNG or WebP', 'Saved under 300 KB']
+const PHOTO_SPECS = ['1:1 square photo', 'Background turned white', 'JPG, PNG or WebP', 'Saved under 300 KB']
 
 const formatDate = (value) => {
   if (!value) return ''
