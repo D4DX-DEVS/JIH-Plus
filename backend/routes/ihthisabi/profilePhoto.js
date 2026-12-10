@@ -4,6 +4,7 @@ const sharp = require('sharp');
 const ProfilePhoto = require('../../models/ihthisabi/ProfilePhoto');
 const { protect, authorize } = require('../../middlewares/ihthisabi/auth');
 const { uploadToDigitalOcean, deleteFromDigitalOcean } = require('../../middlewares/digitalOceanCdn');
+const { whiteBackground } = require('../../utils/whiteBackground');
 
 // Mandatory profile photo for every RUKN ID holder: members, unit admins,
 // district admins and mekhala nazims. The main admin has no RUKN ID and is
@@ -18,6 +19,9 @@ const MAX_STORED_BYTES = 300 * 1024;
 const PHOTO_SIDE = 800;
 const MIN_PHOTO_SIDE = 100;
 const JPEG_QUALITIES = [86, 80, 74, 68, 62];
+// Below this, background removal found no one: a blank or plain image would be
+// saved as an empty white square.
+const MIN_PERSON_SHARE = 0.03;
 const PHOTO_ROLES = new Set(['rukn', 'unitAdmin', 'districtAdmin', 'mekhalaNazim']);
 
 const upload = multer({
@@ -45,10 +49,11 @@ const ruknIdOf = (req) => {
 
 const photoError = (message) => Object.assign(new Error(message), { status: 400 });
 
-// Every stored photo is compressed here, whatever the client sent: EXIF
+// Every stored photo is processed here, whatever the client sent: EXIF
 // rotation applied, centre-cropped to 1:1 (the photo editor already sends a
-// square), transparency put on white, metadata such as GPS stripped. Starts at
-// high quality and only steps down quality, then size, until under 300 KB.
+// square), background replaced with white, metadata such as GPS stripped.
+// Starts at high quality and only steps down quality, then size, until under
+// 300 KB.
 const compressPhoto = async (buffer) => {
   let meta;
   try {
@@ -76,7 +81,16 @@ const compressPhoto = async (buffer) => {
   } catch (error) {
     throw photoError('This photo could not be read. Please choose another image.');
   }
-  const raw = { width: square.info.width, height: square.info.height, channels: square.info.channels };
+  const cleaned = await whiteBackground({
+    data: square.data,
+    width: square.info.width,
+    height: square.info.height,
+    channels: square.info.channels
+  });
+  if (cleaned.personShare < MIN_PERSON_SHARE) {
+    throw photoError('No person was found in this photo. Please choose a clear photo of yourself.');
+  }
+  const raw = { width: cleaned.width, height: cleaned.height, channels: cleaned.channels };
 
   // 800 -> 640 -> 512 ... ; by ~200 px any JPEG is far below the limit.
   const sides = [side];
@@ -84,7 +98,7 @@ const compressPhoto = async (buffer) => {
 
   for (const size of sides) {
     for (const quality of JPEG_QUALITIES) {
-      const out = await sharp(square.data, { raw })
+      const out = await sharp(cleaned.data, { raw })
         .resize(size, size)
         .jpeg({ quality, mozjpeg: true })
         .toBuffer();
