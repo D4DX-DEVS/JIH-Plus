@@ -5,6 +5,8 @@ import ConfirmationModal from './ConfirmationModal'
 import PoweredByD4DX from '../sidebars/PoweredByD4DX'
 import BrandLogo from '../branding/BrandLogo'
 import useModalFocus from '../../hooks/useModalFocus'
+import { useIhthisabiProfilePhoto } from '../../hooks/useIhthisabiProfilePhoto'
+import RuknPhoto from './RuknPhoto'
 import { 
   Home, 
   FileText, 
@@ -29,6 +31,7 @@ import {
 
 const Layout = () => {
   const { user, logout, switchRole } = useAuth()
+  const { photo } = useIhthisabiProfilePhoto()
   const navigate = useNavigate()
   const location = useLocation()
   const [moreOpen, setMoreOpen] = useState(false)
@@ -576,10 +579,12 @@ const Layout = () => {
             <div className="relative z-30 shrink-0">
               <button
                 onClick={() => setProfileMenuOpen((prev) => !prev)}
-                className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full bg-gray-100 text-gray-600 transition-colors hover:bg-gray-200"
+                className={`inline-flex h-[44px] w-[44px] items-center justify-center overflow-hidden rounded-full bg-gray-100 text-gray-600 transition-colors hover:bg-gray-200 ${
+                  photo?.url ? 'ring-2 ring-white shadow-[0_0_0_1px_rgba(16,24,40,0.12)]' : ''
+                }`}
                 aria-label="Account menu"
               >
-                <User className="h-[18px] w-[18px]" />
+                <RuknPhoto url={photo?.url} fallback={<User className="h-[18px] w-[18px]" />} />
               </button>
 
               {profileMenuOpen && (
