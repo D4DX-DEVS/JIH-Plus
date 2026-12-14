@@ -25,7 +25,7 @@ const {
   pickAllowed,
   rejectedKeys
 } = require('../../utils/members/formAccess');
-const { notifyRole, notifyApplicantDecision } = require('../../utils/members/notify');
+const { notifyRole, notifyApplicantDecision, notifyKarkunAccepted } = require('../../utils/members/notify');
 const { ORIGIN_REGIONS, GCC_COUNTRIES } = require('../../utils/members/origin');
 const { uploadToDigitalOcean } = require('../../middlewares/digitalOceanCdn');
 
@@ -600,6 +600,7 @@ router.put('/:id/stage', async (req, res) => {
     }
 
     // Finalize stages assign the member ID and any dates.
+    let memberIdAssigned = false;
     if (stage.kind === 'finalize') {
       if (captured.memberId) {
         const clash = await Application.findOne({
@@ -612,6 +613,7 @@ router.put('/:id/stage', async (req, res) => {
         }
         application.memberId = String(captured.memberId).trim();
         application.memberIdAssignedAt = new Date();
+        memberIdAssigned = true;
       }
       if (captured.thajdeedDate) application.thajdeedDate = new Date(captured.thajdeedDate);
       if (stage.isTerminal && application.status !== 'rejected') status = 'approved';
@@ -710,6 +712,11 @@ router.put('/:id/stage', async (req, res) => {
         });
       }
       await notifyApplicantDecision(application, action, String(comment || '').trim());
+    }
+
+    // Assigning the Karkun ID is the last step of an approved Karkun application.
+    if (memberIdAssigned && application.formType === 'karkoon' && application.status === 'approved') {
+      await notifyKarkunAccepted(application);
     }
 
     res.json({
@@ -972,6 +979,8 @@ router.put('/:id/member-id', async (req, res) => {
       at: new Date()
     });
     await application.save();
+
+    if (application.formType === 'karkoon') await notifyKarkunAccepted(application);
 
     res.json({ success: true, application });
   } catch (error) {
