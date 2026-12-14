@@ -83,4 +83,28 @@ async function notifyApplicantDecision(application, outcome, note) {
   return sendWhatsAppMessage(application.applicantMobile, lines.join('\n'));
 }
 
-module.exports = { notifyRole, notifyAccount, notifyApplicantDecision, SCOPE_FIELD_BY_TYPE };
+/**
+ * WhatsApp a Karkun applicant the General Secretary's acceptance letter.
+ * Sent only when the Karkun ID is assigned, the last stage of an approved
+ * Karkun application. Same DXING account as every other message.
+ */
+async function notifyKarkunAccepted(application) {
+  if (!application?.applicantMobile) return { success: false, error: 'no mobile number' };
+
+  const greeting = ['പ്രിയ', application.applicantName].filter(Boolean).join(' ');
+  const message = [
+    `${greeting}, السلام علیکم ورحمةالله وبركاته`,
+    'ക്ഷേമമായിരിക്കട്ടെ.',
+    'ജമാഅത്തെ ഇസ്‌ലാമി ഹിന്ദ് കാര്‍കുന്‍ ആകാന്‍ സന്നദ്ധത പ്രകടിപ്പിച്ചുകൊണ്ട് താങ്കള്‍ നല്‍കിയ അപേക്ഷ ഹല്‍ഖാ അമീര്‍ അംഗീകരിച്ചിരിക്കുന്നു. പ്രസ്ഥാന കുടുംബത്തിലേക്ക് താങ്കളെ സ്വാഗതം ചെയ്യുന്നു.',
+    'ജമാഅത്തെ ഇസ്‌ലാമി ഹിന്ദ് ഭരണഘടനയിലെ ആദര്‍ശം, ലക്ഷ്യം, പ്രവര്‍ത്തനമാര്‍ഗ്ഗം എന്നിവ വിശദാംശങ്ങള്‍ സഹിതം താങ്കള്‍ മനസ്സിലാക്കിയിരിക്കുമല്ലോ.',
+    'ദീനീ, പ്രസ്ഥാന മാര്‍ഗ്ഗത്തിലുള്ള എതിര്‍പ്പുകളും പ്രയാസങ്ങളും സ്ഥൈര്യത്തോടെയും ക്ഷമയോടെയും നേരിടാനുള്ള കഴിവും യോഗ്യതയും അല്ലാഹു താങ്കള്‍ക്ക് പ്രദാനം ചെയ്യട്ടെ. പ്രസ്ഥാനം ഉദ്ദേശിക്കുന്ന രൂപത്തില്‍ മഹത്തായ ഈ ഉത്തരവാദിത്തം നിര്‍വ്വഹിച്ച് പാരത്രികമോക്ഷം പ്രാപിക്കുന്നവരില്‍ അവന്‍ നമ്മെ ഉള്‍പ്പെടുത്തട്ടെ',
+    'പ്രാര്‍ത്ഥനയോടെ,',
+    '',
+    'ജനറൽ സെക്രട്ടറി',
+    'ജമാഅത്തെ ഇസ്‌ലാമി ഹിന്ദ് കേരളം'
+  ].join('\n');
+
+  return sendWhatsAppMessage(application.applicantMobile, message);
+}
+
+module.exports = { notifyRole, notifyAccount, notifyApplicantDecision, notifyKarkunAccepted, SCOPE_FIELD_BY_TYPE };
