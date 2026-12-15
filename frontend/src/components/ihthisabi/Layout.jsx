@@ -166,11 +166,12 @@ const Layout = () => {
       ]
     }
 
-    // Mekhala Nazim sees only their own assigned reports — no region submissions,
-    // member lists or consolidation.
+    // Mekhala Nazim sees their own assigned reports and the members of their
+    // mekhala's districts — no region submissions or consolidation.
     if (user?.role === 'mekhalaNazim') {
       return [
         { name: 'My Reports', mobileName: 'Reports', href: dashboardHref, icon: FileText },
+        { name: 'Members', mobileName: 'Members', href: '/ihthisabi/mekhalanazim/members', icon: Users },
         { name: 'Profile', mobileName: 'Profile', href: '/ihthisabi/profile', icon: User },
         { name: 'Help Desk', mobileName: 'Help', href: '/ihthisabi/help-desk', icon: LifeBuoy },
       ]
@@ -282,6 +283,7 @@ const Layout = () => {
     if (user?.role === 'mekhalaNazim') {
       return [
         { name: 'Reports', href: dashboardHref, icon: FileText },
+        { name: 'Members', href: '/ihthisabi/mekhalanazim/members', icon: Users },
       ]
     }
     if (user?.role === 'admin') {
@@ -382,6 +384,7 @@ const Layout = () => {
     '/ihthisabi/admin': 'Admin Dashboard',
     '/ihthisabi/mekhalanazim/reports': 'Submit Report',
     '/ihthisabi/mekhalanazim/submissions': 'Submission',
+    '/ihthisabi/mekhalanazim/members': 'Members',
     '/ihthisabi/mekhalanazim': 'My Reports',
     '/ihthisabi/unitadmin/submissions': 'Unit Submissions',
     '/ihthisabi/unitadmin/members': 'Unit Members',

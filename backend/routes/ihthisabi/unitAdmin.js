@@ -17,6 +17,7 @@ const { parsePagination, buildPaginationMeta } = require('../../utils/pagination
 const { buildOwnerMatch } = require('../../utils/submissionOwnerMatch');
 const { applyMemberCategory, isValidCategoryInput } = require('../../utils/memberCategory');
 const { registerReportSubmissionRoutes } = require('../../utils/ihthisabiReportSubmissions');
+const { parsePhotoFilter, loadPhotoRuknIds, applyPhotoFilter, countPhotos, attachPhotoUrls } = require('../../utils/profilePhotoFilter');
 
 
 const router = express.Router();
@@ -392,10 +393,13 @@ router.get('/members', protect, async (req, res) => {
     const { memberQuery } = await getUnitAdminScope(unitAdmin);
     const { page, limit, skip } = parsePagination(req.query);
 
+    const photoRuknIds = await loadPhotoRuknIds();
+    const photoCounts = await countPhotos(User, memberQuery, photoRuknIds);
+
     // Single aggregation: page the members and compute each one's submission
     // count via $lookup, instead of an N+1 .find() + Promise.all() over every member.
     const [result] = await User.aggregate([
-      { $match: memberQuery },
+      { $match: applyPhotoFilter(memberQuery, parsePhotoFilter(req.query.photo), photoRuknIds) },
       { $sort: { createdAt: -1 } },
       {
         $facet: {
@@ -432,8 +436,9 @@ router.get('/members', protect, async (req, res) => {
     res.json({
       success: true,
       data: {
-        members: result.data,
+        members: await attachPhotoUrls(result.data),
         totalCount: total,
+        photoCounts,
         unit: unitName,
         pagination: buildPaginationMeta(total, page, limit)
       }

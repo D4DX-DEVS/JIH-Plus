@@ -52,6 +52,7 @@ const ihthisabiDynamicReportRoutes = require('./routes/ihthisabi/dynamicReports'
 const ihthisabiApplicationFormRoutes = require('./routes/ihthisabi/applicationForm');
 const ihthisabiMasterDataRoutes = require('./routes/ihthisabi/masterData');
 const ihthisabiProfilePhotoRoutes = require('./routes/ihthisabi/profilePhoto');
+const ihthisabiMekhalaNazimRoutes = require('./routes/ihthisabi/mekhalaNazim');
 
 // Import MEMBERS APPLICATION routes (Rukn / Karkun)
 const membersAuthRoutes = require('./routes/members/auth');
@@ -186,6 +187,7 @@ app.use('/api/ihthisabi/profile-photo', ihthisabiProfilePhotoRoutes);
 app.use('/api/location', ihthisabiLocationRoutes);
 app.use('/api/unitadmin', ihthisabiUnitAdminRoutes);
 app.use('/api/districtadmin', ihthisabiDistrictAdminRoutes);
+app.use('/api/mekhalanazim', ihthisabiMekhalaNazimRoutes);
 app.use('/api/admin', ihthisabiAdminRoutes);
 
 // MEMBERS APPLICATION Routes — a single prefix, deliberately not overlapping the
