@@ -1,8 +1,10 @@
 import ResponsiveTable from "../../components/tables/ResponsiveTable.jsx";
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../utils/ihthisabi/api'
 import ProfilePhotoBanner from '../../components/ihthisabi/ProfilePhotoBanner'
+import PhotoFilter from '../../components/ihthisabi/PhotoFilter'
+import RuknPhoto from '../../components/ihthisabi/RuknPhoto'
 import {
   Users,
   FileText,
@@ -124,6 +126,9 @@ const DistrictAdminDashboard = () => {
   const [membersLoaded, setMembersLoaded] = useState(false)
   const [membersSearch, setMembersSearch] = useState('')
   const [membersArea, setMembersArea] = useState('')
+  const [membersPhoto, setMembersPhoto] = useState('') // '' | 'uploaded' | 'missing'
+  const [membersPhotoCounts, setMembersPhotoCounts] = useState(null)
+  const membersRequest = useRef(0)
   const [membersSort, setMembersSort] = useState({ by: 'createdAt', dir: 'desc' })
   const [selectedMember, setSelectedMember] = useState(null)
   const [memberDetails, setMemberDetails] = useState(null)
@@ -188,7 +193,7 @@ const DistrictAdminDashboard = () => {
   useEffect(() => {
     if (membersLoaded) fetchMembers(1)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [membersArea, membersSort])
+  }, [membersArea, membersPhoto, membersSort])
 
   useEffect(() => {
     if (submissionsLoaded) fetchSubmissions(1)
@@ -236,6 +241,9 @@ const DistrictAdminDashboard = () => {
   }
 
   const fetchMembers = async (page = membersPagination.current) => {
+    // Only the latest request may fill the list: an older, slower one (another
+    // filter) must not overwrite it.
+    const request = ++membersRequest.current
     try {
       setMembersLoading(true)
       const response = await api.get('/districtadmin/members', {
@@ -244,18 +252,21 @@ const DistrictAdminDashboard = () => {
           limit: 10,
           search: membersSearch || undefined,
           area: membersArea || undefined,
+          photo: membersPhoto || undefined,
           sortBy: membersSort.by,
           sortDir: membersSort.dir
         }
       })
+      if (request !== membersRequest.current) return
       if (response.data?.success) {
         setMembers(response.data.data.members || [])
+        setMembersPhotoCounts(response.data.data.photoCounts || null)
         setMembersPagination(response.data.data.pagination || { current: 1, pages: 1, total: 0 })
       }
     } catch (error) {
       console.error('Error fetching district members:', error)
     } finally {
-      setMembersLoading(false)
+      if (request === membersRequest.current) setMembersLoading(false)
       setMembersLoaded(true)
     }
   }
@@ -409,6 +420,7 @@ const DistrictAdminDashboard = () => {
       const rows = await fetchAllPages('/districtadmin/members', 'members', {
         search: membersSearch || undefined,
         area: membersArea || undefined,
+        photo: membersPhoto || undefined,
         sortBy: membersSort.by,
         sortDir: membersSort.dir
       })
@@ -783,6 +795,13 @@ const DistrictAdminDashboard = () => {
             </div>
           </div>
 
+          <PhotoFilter
+            value={membersPhoto}
+            onChange={setMembersPhoto}
+            counts={membersPhotoCounts}
+            className="mb-3 print:hidden sm:w-fit"
+          />
+
           <div className="ih-surface overflow-hidden">
             {/* Mobile: roomy tappable rows — one full-width target per member */}
             <div className="lg:hidden">
@@ -798,6 +817,9 @@ const DistrictAdminDashboard = () => {
                       onClick={() => openMemberDetails(m)}
                       className="w-full min-h-[56px] flex items-center gap-3 px-3 py-3 text-left active:bg-gray-50 transition-colors"
                     >
+                      <span className="ih-avatar overflow-hidden bg-[#7B4FF2]/10 text-[#7B4FF2]">
+                        <RuknPhoto url={m.photoUrl} fallback={(m.name || 'U').charAt(0).toUpperCase()} />
+                      </span>
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] font-semibold text-[#7B4FF2] break-words leading-snug">{m.name}</p>
                         <p className="text-[11px] text-gray-500 mt-0.5">
@@ -830,7 +852,14 @@ const DistrictAdminDashboard = () => {
                     <tr><td colSpan={6} className="text-center py-8 text-gray-400">No members found</td></tr>
                   ) : members.map((m) => (
                     <tr key={m._id} className="border-t border-gray-50 hover:bg-gray-50">
-                      <td className="px-3 sm:px-4 py-3 font-medium text-gray-900">{m.name}</td>
+                      <td className="px-3 sm:px-4 py-3 font-medium text-gray-900">
+                        <span className="inline-flex items-center gap-2">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#7B4FF2]/10 text-[11px] font-semibold text-[#7B4FF2]">
+                            <RuknPhoto url={m.photoUrl} fallback={(m.name || 'U').charAt(0).toUpperCase()} />
+                          </span>
+                          {m.name}
+                        </span>
+                      </td>
                       <td className="px-3 sm:px-4 py-3 font-mono text-gray-600">{m.ruknId}</td>
                       <td className="hidden sm:table-cell px-4 py-3 text-gray-600">{m.area}</td>
                       <td className="hidden sm:table-cell px-4 py-3 text-gray-600">{m.unit}</td>
@@ -850,7 +879,11 @@ const DistrictAdminDashboard = () => {
 
           {printMode === 'members' && (
             <div id="ida-printable" className="hidden print:block">
-              <h2 className="text-lg font-bold mb-3">District Members — {district}</h2>
+              <h2 className="text-lg font-bold mb-3">
+                District Members — {district}
+                {membersPhoto === 'uploaded' && ' (with photo)'}
+                {membersPhoto === 'missing' && ' (no photo)'}
+              </h2>
               <ResponsiveTable className="min-w-full text-sm">
                 <thead>
                   <tr>

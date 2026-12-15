@@ -1,5 +1,5 @@
 import ResponsiveTable from "../tables/ResponsiveTable.jsx";
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { api } from '../../utils/ihthisabi/api'
 import { useLocation as useHierarchyLocation } from '../../hooks/useLocation'
 import UnitAdminProfileModal from './UnitAdminProfileModal'
@@ -9,6 +9,7 @@ import MemberFormModal, { LocationSelects } from './MemberFormModal'
 import { MemberCategoryBadge } from './MemberCategoryControl'
 import Pagination from './Pagination'
 import RuknPhoto from './RuknPhoto'
+import PhotoFilter from './PhotoFilter'
 import { useRuknPhotos } from '../../hooks/useRuknPhotos'
 import {
   Upload,
@@ -43,6 +44,10 @@ const UserManagement = () => {
   const [selectedDistrictId, setSelectedDistrictId] = useState('')
   const [selectedAreaId, setSelectedAreaId] = useState('')
   const [selectedUnitId, setSelectedUnitId] = useState('')
+  // Members only: '' (all) | 'uploaded' | 'missing'
+  const [photoFilter, setPhotoFilter] = useState('')
+  const [photoCounts, setPhotoCounts] = useState(null)
+  const usersRequest = useRef(0)
   const [pagination, setPagination] = useState({
     current: 1,
     pages: 1,
@@ -101,6 +106,9 @@ const UserManagement = () => {
 
   // Fetch users
   const fetchUsers = useCallback(async (page = 1) => {
+    // Only the latest request may fill the list: an older, slower one (another
+    // filter or search) must not overwrite it.
+    const request = ++usersRequest.current
     setLoading(true)
     try {
       const params = new URLSearchParams({
@@ -110,18 +118,22 @@ const UserManagement = () => {
 
       if (searchTerm) params.append('search', searchTerm)
       appendLocationFilter(params)
+      if (photoFilter) params.append('photo', photoFilter)
 
       const response = await api.get(`/ihthisabi/admin/users?${params}`)
+      if (request !== usersRequest.current) return
       console.log('Users response:', response.data.data)
       setUsers(response.data.data.users)
+      setPhotoCounts(response.data.data.photoCounts || null)
       setPagination(response.data.data.pagination)
     } catch (error) {
+      if (request !== usersRequest.current) return
       console.error('Error fetching users:', error)
       toast.error('Failed to fetch users')
     } finally {
-      setLoading(false)
+      if (request === usersRequest.current) setLoading(false)
     }
-  }, [searchTerm, appendLocationFilter])
+  }, [searchTerm, appendLocationFilter, photoFilter])
 
   const fetchMeta = useCallback(async () => {
     try {
@@ -288,6 +300,7 @@ const UserManagement = () => {
     setSelectedDistrictId('')
     setSelectedAreaId('')
     setSelectedUnitId('')
+    setPhotoFilter('')
     onDistrictChange('')
   }
 
@@ -492,7 +505,7 @@ const UserManagement = () => {
               className="ih-field h-[44px] pr-3 text-base sm:h-9 sm:text-sm"
             />
           </div>
-          {(searchTerm || districtFilter || areaFilter || unitFilter) && (
+          {(searchTerm || districtFilter || areaFilter || unitFilter || photoFilter) && (
             <button
               onClick={resetFilters}
               className="inline-flex h-[44px] shrink-0 items-center rounded-full px-3 text-[11px] font-medium text-gray-500 transition-colors hover:text-gray-800 sm:h-9"
@@ -544,6 +557,10 @@ const UserManagement = () => {
             ))}
           </select>
         </div>
+
+        {!showUnitAdminsOnly && (
+          <PhotoFilter value={photoFilter} onChange={setPhotoFilter} counts={photoCounts} className="mt-2" />
+        )}
       </div>
 
       {/* Users Table */}
@@ -554,7 +571,7 @@ const UserManagement = () => {
             {loading ? 'Loading...' : (
               <>
                 {showUnitAdminsOnly ? unitAdmins.length : users.length} of {showUnitAdminsOnly ? (unitAdminPagination.total || 0) : (pagination.total || meta.totalUsers || 0)}
-                {(searchTerm || districtFilter || areaFilter || unitFilter) && (
+                {(searchTerm || districtFilter || areaFilter || unitFilter || photoFilter) && (
                   <span className="ml-1 text-blue-600">(filtered)</span>
                 )}
               </>

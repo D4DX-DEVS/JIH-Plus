@@ -32,6 +32,7 @@ const {
   registerReportSubmissionRoutes
 } = require('../../utils/ihthisabiReportSubmissions');
 const { applyMemberCategory, isValidCategoryInput } = require('../../utils/memberCategory');
+const { parsePhotoFilter, loadPhotoRuknIds, applyPhotoFilter, countPhotos } = require('../../utils/profilePhotoFilter');
 const fs = require('fs');
 const path = require('path');
 
@@ -2040,6 +2041,7 @@ router.post('/upload-excel', upload.single('excelFile'), async (req, res) => {
 router.get('/users', async (req, res) => {
   try {
     const { page = 1, limit = 10, unit, district, area, search } = req.query;
+    const photo = parsePhotoFilter(req.query.photo);
     const query = { role: 'rukn' };
 
     // Location filters are exact, scope-wise matches on the full district/area/unit
@@ -2055,18 +2057,27 @@ router.get('/users', async (req, res) => {
       ];
     }
 
-    const users = await User.find(query)
+    // Counts for the photo filter cover the other filters but not the photo one,
+    // so each option shows how many members it would list.
+    const photoRuknIds = await loadPhotoRuknIds();
+    const listQuery = applyPhotoFilter(query, photo, photoRuknIds);
+
+    const users = await User.find(listQuery)
       .select('-password')
       .sort({ createdAt: -1 })
       .limit(limit * 1)
       .skip((page - 1) * limit);
 
-    const total = await User.countDocuments(query);
+    const [total, photoCounts] = await Promise.all([
+      User.countDocuments(listQuery),
+      countPhotos(User, query, photoRuknIds)
+    ]);
 
     res.json({
       success: true,
       data: {
         users,
+        photoCounts,
         pagination: buildPaginationMeta(total, parseInt(page), parseInt(limit))
       }
     });

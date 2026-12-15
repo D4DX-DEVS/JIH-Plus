@@ -13,6 +13,7 @@ const {
 } = require('../../utils/quarterHelper');
 const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
 const { registerReportSubmissionRoutes } = require('../../utils/ihthisabiReportSubmissions');
+const { parsePhotoFilter, loadPhotoRuknIds, applyPhotoFilter, countPhotos, attachPhotoUrls } = require('../../utils/profilePhotoFilter');
 
 const router = express.Router();
 
@@ -546,11 +547,15 @@ router.get('/members', protect, async (req, res) => {
     const sortableFields = ['name', 'area', 'unit', 'submissionCount', 'createdAt'];
     const field = sortableFields.includes(sortBy) ? sortBy : 'createdAt';
 
+    // Photo filter counts cover search + area but not the photo filter itself.
+    const photoRuknIds = await loadPhotoRuknIds();
+    const photoCounts = await countPhotos(User, match, photoRuknIds);
+
     // Single aggregation: filter, compute each member's submission count via
     // $lookup, sort (including by the computed submissionCount), then page —
     // instead of fetching every district member and sorting/slicing in JS.
     const [result] = await User.aggregate([
-      { $match: match },
+      { $match: applyPhotoFilter(match, parsePhotoFilter(req.query.photo), photoRuknIds) },
       {
         $lookup: {
           from: 'submissions',
@@ -586,8 +591,9 @@ router.get('/members', protect, async (req, res) => {
     res.json({
       success: true,
       data: {
-        members: result.data,
+        members: await attachPhotoUrls(result.data),
         totalCount: total,
+        photoCounts,
         district: districtAdmin.district,
         pagination: buildPaginationMeta(total, page, limit)
       }

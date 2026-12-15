@@ -1,5 +1,5 @@
 import ResponsiveTable from "../../components/tables/ResponsiveTable.jsx";
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../utils/ihthisabi/api'
@@ -23,6 +23,8 @@ import {
 } from 'lucide-react'
 import Pagination from '../../components/ihthisabi/Pagination'
 import ProfilePhotoBanner from '../../components/ihthisabi/ProfilePhotoBanner'
+import PhotoFilter from '../../components/ihthisabi/PhotoFilter'
+import RuknPhoto from '../../components/ihthisabi/RuknPhoto'
 import MemberCategoryControl, { MemberCategoryBadge } from '../../components/ihthisabi/MemberCategoryControl'
 import toast from 'react-hot-toast'
 
@@ -49,6 +51,9 @@ const UnitAdminDashboard = () => {
   const [members, setMembers] = useState([])
   const [membersPagination, setMembersPagination] = useState({ current: 1, pages: 1, total: 0 })
   const [membersLoading, setMembersLoading] = useState(false)
+  const [membersPhoto, setMembersPhoto] = useState('') // '' | 'uploaded' | 'missing'
+  const [membersPhotoCounts, setMembersPhotoCounts] = useState(null)
+  const membersRequest = useRef(0)
   const [submissions, setSubmissions] = useState([])
   const [submissionsPagination, setSubmissionsPagination] = useState({ current: 1, pages: 1, total: 0 })
   const [submissionsLoading, setSubmissionsLoading] = useState(false)
@@ -118,18 +123,23 @@ const UnitAdminDashboard = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mySubmissionsQuarterFilter, mySubmissionsYearFilter])
 
-  const fetchMembers = async (page = 1) => {
+  const fetchMembers = async (page = 1, photo = membersPhoto) => {
+    // Only the latest request may fill the list: an older, slower one (another
+    // filter) must not overwrite it.
+    const request = ++membersRequest.current
     try {
       setMembersLoading(true)
-      const response = await api.get('/unitadmin/members', { params: { page, limit: 10 } })
+      const response = await api.get('/unitadmin/members', { params: { page, limit: 10, photo: photo || undefined } })
+      if (request !== membersRequest.current) return
       if (response.data?.success) {
         setMembers(response.data.data.members || [])
+        setMembersPhotoCounts(response.data.data.photoCounts || null)
         setMembersPagination(response.data.data.pagination || { current: 1, pages: 1, total: 0 })
       }
     } catch (error) {
       console.error('Error fetching members:', error)
     } finally {
-      setMembersLoading(false)
+      if (request === membersRequest.current) setMembersLoading(false)
     }
   }
 
@@ -466,6 +476,15 @@ const UnitAdminDashboard = () => {
   const filteredUnitSubmissions = submissions
   const filteredMySubmissions = mySubmissions
   const paginatedMembers = members
+  // The unit's member count, whichever photo filter is on.
+  const unitMemberTotal = membersPhotoCounts?.all ?? membersPagination.total
+
+  const changeMembersPhoto = (photo) => {
+    setMembersPhoto(photo)
+    setSelectedMember(null)
+    setMemberDetails(null)
+    fetchMembers(1, photo)
+  }
   const paginatedUnitSubmissions = submissions
 
   if (loading) {
@@ -609,7 +628,7 @@ const UnitAdminDashboard = () => {
                 type="button" role="tab" aria-selected={activeTab === 'members'}
                 className={`ih-pill-tab ${activeTab === 'members' ? 'ih-pill-tab-active' : ''}`}
               >
-                <span className="hidden sm:inline">Members ({membersPagination.total})</span>
+                <span className="hidden sm:inline">Members ({unitMemberTotal})</span>
                 <span className="sm:hidden">Members</span>
               </button>
               <button
@@ -850,9 +869,15 @@ const UnitAdminDashboard = () => {
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <h3 className="text-sm font-semibold text-gray-900 sm:text-lg">Unit Members</h3>
-                      <p className="text-[11px] text-gray-500 sm:text-sm">{membersPagination.total} members</p>
+                      <p className="text-[11px] text-gray-500 sm:text-sm">{unitMemberTotal} members</p>
                     </div>
                   </div>
+
+                  <PhotoFilter value={membersPhoto} onChange={changeMembersPhoto} counts={membersPhotoCounts} className="md:w-fit" />
+
+                  {!membersLoading && paginatedMembers.length === 0 && (
+                    <p className="py-6 text-center text-sm text-gray-400">No members found</p>
+                  )}
 
                   <div className="ih-list md:hidden">
                     {paginatedMembers.map((member) => {
@@ -861,8 +886,8 @@ const UnitAdminDashboard = () => {
                       return (
                         <div key={member._id} className={isSelected ? 'bg-blue-50/50' : ''}>
                           <div className="ih-list-row">
-                            <div className="ih-avatar bg-[#161F2F]/10 text-[#161F2F]">
-                              {(member.name || 'U').charAt(0).toUpperCase()}
+                            <div className="ih-avatar overflow-hidden bg-[#161F2F]/10 text-[#161F2F]">
+                              <RuknPhoto url={member.photoUrl} fallback={(member.name || 'U').charAt(0).toUpperCase()} />
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -936,6 +961,9 @@ const UnitAdminDashboard = () => {
                         >
                             <td className="px-3 py-4 text-sm text-gray-900">
                               <div className="flex items-center gap-2">
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#161F2F]/10 text-[11px] font-semibold text-[#161F2F]">
+                                  <RuknPhoto url={member.photoUrl} fallback={(member.name || 'U').charAt(0).toUpperCase()} />
+                                </span>
                                 <span className="font-semibold">{member.name}</span>
                                 <MemberCategoryBadge category={member.memberCategory} />
                               </div>
