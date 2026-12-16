@@ -9,10 +9,22 @@ const sharp = require('sharp');
 const MODEL_PATH = path.join(__dirname, '..', 'assets', 'modnet.onnx');
 const MODEL_SIDE = 512;
 
+// With onnxruntime's defaults the CPU memory arena keeps ~200 MB after the first
+// photo and never hands it back (the server sat at 99% of 1 GB). Without the
+// arena that memory is freed after each run; one thread is all the 1 vCPU
+// server has anyway.
+const SESSION_OPTIONS = {
+  enableCpuMemArena: false,
+  enableMemPattern: false,
+  executionMode: 'sequential',
+  intraOpNumThreads: 1,
+  interOpNumThreads: 1
+};
+
 let session = null;
 const loadModel = () => {
   if (!session) {
-    session = ort.InferenceSession.create(MODEL_PATH).catch((error) => {
+    session = ort.InferenceSession.create(MODEL_PATH, SESSION_OPTIONS).catch((error) => {
       session = null;
       throw error;
     });

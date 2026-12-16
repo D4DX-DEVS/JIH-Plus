@@ -5,7 +5,12 @@ const DynamicReport = require('../models/ihthisabi/dynamicReport');
  * Generates monthly dynamic report instances for IHTISABI templates.
  * Runs at midnight on the 1st of every month (Asia/Kolkata timezone).
  */
+let scheduled = false;
 const initializeIhthisabiDynamicReportScheduler = () => {
+  // server.js calls this on every IHTHISABI 'connected' event, which fires again
+  // after each reconnect: register the monthly job only once.
+  if (scheduled) return;
+  scheduled = true;
   cron.schedule(
     '0 0 1 * *',
     async () => {
