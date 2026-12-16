@@ -81,6 +81,11 @@ const FULL_REPORT_FIELDS = 'type reportFor title description pages parts version
 // it in every row made a 1000-row page 26 MB.
 const SLIM_REPORT_FIELDS = 'type reportFor title month year';
 
+// Page size for list endpoints: the dashboards page through 1000 rows at a time,
+// so cap there. Without a cap, limit=0 (or a huge limit) read the whole collection.
+const MAX_PAGE_SIZE = 1000;
+const pageSize = (limit, fallback) => Math.min(Math.max(parseInt(limit, 10) || fallback, 1), MAX_PAGE_SIZE);
+
 // Full definitions of the reports a page of slim rows points at, each sent once
 // (keyed by report id) so the client can still preview and export a submission.
 async function loadReportDefinitions(submissions) {
@@ -237,7 +242,7 @@ router.get('/admin/reports', async (req, res) => {
     if (templateOnly === 'true') query.recurringMonthly = true;
 
     const pageNum = parseInt(page, 10);
-    const limitNum = parseInt(limit, 10);
+    const limitNum = pageSize(limit, 20);
     const skip = (pageNum - 1) * limitNum;
 
     const totalCount = await Report.countDocuments(query);
@@ -1060,7 +1065,7 @@ router.get('/admin/reports/:id/submissions', adminAuth, async (req, res) => {
     if (status) query.status = status;
 
     const pageNum = parseInt(page, 10);
-    const limitNum = parseInt(limit, 10);
+    const limitNum = pageSize(limit, 50);
     const skip = (pageNum - 1) * limitNum;
 
     const totalCount = await ReportSubmission.countDocuments(query);
@@ -1120,7 +1125,7 @@ router.get('/admin/report-submissions', adminAuth, async (req, res) => {
     if (year && !reportType && !reportFor) submissionQuery.year = Number(year);
 
     const pageNum = parseInt(page, 10);
-    const limitNum = parseInt(limit, 10);
+    const limitNum = pageSize(limit, 20);
     const skip = (pageNum - 1) * limitNum;
 
     const totalCount = await ReportSubmission.countDocuments(submissionQuery);
@@ -1226,7 +1231,7 @@ router.get('/user/report-submissions', userAuth, async (req, res) => {
 
     const { reportType, reportFor, status, limit = 1000, page = 1, slim } = req.query;
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = parseInt(limit, 10);
+    const limitNum = pageSize(limit, 1000);
 
     // Restrict to reports of the requested type (and optionally reportFor).
     let matchingReportIds = null;

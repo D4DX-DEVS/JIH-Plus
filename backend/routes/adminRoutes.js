@@ -91,19 +91,21 @@ router.get('/forms', adminAuth, async (req, res) => {
     const filter = {};
     if (district) filter.district = { $regex: district, $options: 'i' };
     if (submittedBy) filter.submittedBy = submittedBy;
-    
+    // Capped: limit=0 (or a huge limit) read every form into memory.
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 1000);
+
     const forms = await Form.find(filter)
       .sort({ submittedAt: -1 }) // Most recent first
-      .limit(limit * 1)
-      .skip((page - 1) * limit)
+      .limit(limitNum)
+      .skip((page - 1) * limitNum)
       .exec();
-    
+
     const total = await Form.countDocuments(filter);
-    
+
     res.json({
       message: 'Forms retrieved successfully',
       forms: forms,
-      totalPages: Math.ceil(total / limit),
+      totalPages: Math.ceil(total / limitNum),
       currentPage: page,
       totalForms: total,
       formsInCurrentPage: forms.length
@@ -185,63 +187,65 @@ router.get('/monthly-surveys/all-levels', adminAuth, async (req, res) => {
       return filter;
     };
 
-    const baseFilter = buildFilter();
+    const filter = buildFilter();
+    if (submittedBy) filter.submittedBy = submittedBy;
 
-    // Fetch per-level surveys based on optional level filter
-    const fetchDistrict = async () => {
-      if (level && level !== 'district') return [];
-      const f = { ...baseFilter };
-      if (submittedBy) f.submittedBy = submittedBy;
-      return DistrictSurvey.find(f).sort({ submittedAt: -1 });
-    };
-    const fetchArea = async () => {
-      if (level && level !== 'area') return [];
-      const f = { ...baseFilter };
-      if (submittedBy) f.submittedBy = submittedBy;
-      return AreaSurvey.find(f).sort({ submittedAt: -1 });
-    };
-    const fetchUnit = async () => {
-      if (level && level !== 'unit') return [];
-      const f = { ...baseFilter };
-      if (submittedBy) f.submittedBy = submittedBy;
-      return UnitSurvey.find(f).sort({ submittedAt: -1 });
-    };
+    const levels = [
+      { key: 'district', Model: DistrictSurvey, enrich: s => ({ submissionLevel: 'district', submittedByName: s.district }) },
+      {
+        key: 'area',
+        Model: AreaSurvey,
+        enrich: s => ({
+          submissionLevel: 'area',
+          submittedByName: s.area || `Area Admin (${s.submittedBy})`, // Use area name if available, fallback to descriptive text
+          areaName: s.area
+        })
+      },
+      { key: 'unit', Model: UnitSurvey, enrich: s => ({ submissionLevel: 'unit', submittedByName: s.component, unitName: s.component, areaName: s.area }) }
+    ];
+    const included = levels.filter(l => !level || l.key === level);
 
-    const [districtSurveys, areaSurveys, unitSurveys] = await Promise.all([
-      fetchDistrict(),
-      fetchArea(),
-      fetchUnit()
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.max(1, parseInt(limit, 10) || 10);
+    const skip = (pageNum - 1) * limitNum;
+
+    // Counting and paging happen in the database: only ids and dates of the
+    // newest skip+limit rows per level are read, and full documents only for the
+    // requested page. Loading every survey on each call (even for limit=1, which
+    // the detail pages use just for a count) held the whole collections in memory.
+    const [counts, heads] = await Promise.all([
+      Promise.all(included.map(l => l.Model.countDocuments(filter))),
+      Promise.all(included.map(l => l.Model.find(filter).sort({ submittedAt: -1 }).limit(skip + limitNum).select('submittedAt').lean()))
     ]);
 
-    // Merge and enrich
-    const allSurveys = [
-      ...districtSurveys.map(s => ({ ...s.toObject(), submissionLevel: 'district', submittedByName: s.district })),
-      ...areaSurveys.map(s => ({ 
-        ...s.toObject(), 
-        submissionLevel: 'area', 
-        submittedByName: s.area || `Area Admin (${s.submittedBy})`, // Use area name if available, fallback to descriptive text
-        areaName: s.area 
-      })),
-      ...unitSurveys.map(s => ({ ...s.toObject(), submissionLevel: 'unit', submittedByName: s.component, unitName: s.component, areaName: s.area }))
-    ].sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt));
+    const pageRefs = heads
+      .flatMap((docs, i) => docs.map(d => ({ level: included[i], id: d._id, submittedAt: d.submittedAt })))
+      .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))
+      .slice(skip, skip + limitNum);
 
-    const totalSurveys = allSurveys.length;
-    const startIndex = (page - 1) * limit;
-    const endIndex = startIndex + parseInt(limit);
-    const paginated = allSurveys.slice(startIndex, endIndex);
+    const pageDocs = new Map();
+    await Promise.all(included.map(async (l) => {
+      const ids = pageRefs.filter(r => r.level === l).map(r => r.id);
+      if (!ids.length) return;
+      const docs = await l.Model.find({ _id: { $in: ids } });
+      docs.forEach(s => pageDocs.set(String(s._id), { ...s.toObject(), ...l.enrich(s) }));
+    }));
+    const paginated = pageRefs.map(r => pageDocs.get(String(r.id))).filter(Boolean);
 
+    const countOf = key => counts[included.findIndex(l => l.key === key)] || 0;
+    const totalSurveys = counts.reduce((sum, n) => sum + n, 0);
     const stats = {
-      district: districtSurveys.length,
-      area: areaSurveys.length,
-      unit: unitSurveys.length,
+      district: countOf('district'),
+      area: countOf('area'),
+      unit: countOf('unit'),
       total: totalSurveys
     };
 
     res.json({
       message: 'All-level monthly surveys retrieved successfully',
       surveys: paginated,
-      totalPages: Math.ceil(totalSurveys / limit),
-      currentPage: parseInt(page),
+      totalPages: Math.ceil(totalSurveys / limitNum),
+      currentPage: pageNum,
       totalSurveys,
       stats
     });
