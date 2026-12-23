@@ -566,5 +566,7 @@ module.exports = {
   reportFieldsOf,
   cleanReplyText,
   resolveReportSubmitters,
+  csvDateTime,
+  sendCsv,
   registerReportSubmissionRoutes
 };
