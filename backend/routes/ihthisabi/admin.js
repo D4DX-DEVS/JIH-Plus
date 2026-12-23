@@ -23,6 +23,7 @@ const { parseExcelFile, parseMembersExcelFile, parseUnitAdminExcelFile, buildMem
 const { sendWhatsAppMessage, formatReplyMessage, formatStructuredReplyMessage } = require('../../utils/whatsapp');
 const { enqueueBroadcast, getBroadcastJob } = require('../../utils/whatsappBroadcastQueue');
 const { parsePagination, buildPaginationMeta } = require('../../utils/pagination');
+const { resolveAbroadChain, abroadLocationFields, applyAbroadLocation, rejectAbroadDistrict } = require('../../utils/abroadLocation');
 const {
   ADMIN_REPORT_SCOPE,
   isBlankAnswer,
@@ -1955,16 +1956,20 @@ router.post('/upload-excel', upload.single('excelFile'), async (req, res) => {
         const existingUser = await User.findOne({ ruknId: userData.ruknId });
         
         if (existingUser) {
-          // Update existing user with all new fields
-          await User.findByIdAndUpdate(existingUser._id, {
-            name: userData.name,
-            gender: userData.gender,
+          // Update existing user with all new fields. An abroad member keeps the
+          // location copied from their abroad unit; a sheet row cannot move them.
+          const location = existingUser.isAbroad ? {} : {
             district: userData.district,
             area: userData.area,
             unit: userData.unit,
+            country: userData.country
+          };
+          await User.findByIdAndUpdate(existingUser._id, {
+            name: userData.name,
+            gender: userData.gender,
+            ...location,
             contactNo: userData.contactNo,
             emailId: userData.emailId,
-            country: userData.country,
             isActive: true,
             $unset: { username: '' }
           });
@@ -3148,6 +3153,8 @@ router.put('/abroad-countries/:id', async (req, res) => {
     if (!country) {
       return res.status(404).json({ success: false, message: 'Country not found' });
     }
+    // Members' location strings carry the country title
+    await User.updateMany({ abroadCountry: country._id }, { $set: { district: country.title, country: country.title.toUpperCase() } });
     res.json({ success: true, data: { country } });
   } catch (error) {
     console.error('Update abroad country error:', error);
@@ -3263,6 +3270,7 @@ router.put('/abroad-areas/:id', async (req, res) => {
     }
     area.title = title.trim();
     await area.save();
+    await User.updateMany({ abroadArea: area._id }, { $set: { area: area.title } });
     const updated = await AbroadArea.findById(area._id).populate('countryId', 'title');
     res.json({ success: true, data: { area: updated } });
   } catch (error) {
@@ -3374,6 +3382,7 @@ router.put('/abroad-units/:id', async (req, res) => {
     }
     unit.title = title.trim();
     await unit.save();
+    await User.updateMany({ abroadUnit: unit._id }, { $set: { unit: unit.title } });
     const updated = await AbroadUnit.findById(unit._id).populate('areaId', 'title').populate('countryId', 'title');
     res.json({ success: true, data: { unit: updated } });
   } catch (error) {
@@ -3565,6 +3574,15 @@ router.put('/users/:id', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Category must be Aged, Patient or empty' });
     }
 
+    // An abroad member's district/area/unit hold their abroad place, so coming
+    // back needs a Kerala unit: that is the Transfer action's job.
+    if (isAbroad === false && user.isAbroad) {
+      return res.status(400).json({
+        success: false,
+        message: "To bring this member back from abroad, use Transfer and choose their Kerala district, area and unit."
+      });
+    }
+
     if (typeof isAbroad === 'boolean') user.isAbroad = isAbroad;
     if (!user.isAbroad) {
       user.abroadCountry = null;
@@ -3574,6 +3592,9 @@ router.put('/users/:id', async (req, res) => {
       if (abroadCountry !== undefined) user.abroadCountry = abroadCountry || null;
       if (abroadArea !== undefined) user.abroadArea = abroadArea || null;
       if (abroadUnit !== undefined) user.abroadUnit = abroadUnit || null;
+      if ([isAbroad, abroadCountry, abroadArea, abroadUnit].some((v) => v !== undefined)) {
+        await applyAbroadLocation(user);
+      }
     }
     if (typeof isActive === 'boolean') user.isActive = isActive;
     if (memberCategory !== undefined) applyMemberCategory(user, memberCategory, 'Admin');
@@ -3588,6 +3609,7 @@ router.put('/users/:id', async (req, res) => {
 
     res.json({ success: true, data: { user: updatedUser } });
   } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
     console.error('Update user error:', error);
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
   }
@@ -3763,6 +3785,7 @@ router.post('/users', requireSuperAdmin, async (req, res) => {
     if (!isAbroadBool && !unit) {
       return res.status(400).json({ success: false, message: 'unit is required for non-abroad members' });
     }
+    if (!isAbroadBool) await rejectAbroadDistrict(district);
 
     const existing = await User.findOne({ ruknId: ruknId.trim() });
     if (existing) {
@@ -3786,6 +3809,8 @@ router.post('/users', requireSuperAdmin, async (req, res) => {
       abroadUnit: isAbroadBool ? (abroadUnit || null) : null,
       isActive: isActive !== false && isActive !== 'false'
     };
+    // Abroad: the location strings come from the abroad country > area > unit.
+    if (isAbroadBool) Object.assign(userData, abroadLocationFields(await resolveAbroadChain(userData)));
 
     const user = await User.create(userData);
     const created = await User.findById(user._id)
@@ -3796,6 +3821,7 @@ router.post('/users', requireSuperAdmin, async (req, res) => {
 
     res.status(201).json({ success: true, message: 'User created successfully', data: { user: created } });
   } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
     console.error('Create user error:', error);
     if (error.code === 11000) {
       return res.status(409).json({ success: false, message: 'A user with this Rukn ID already exists' });
@@ -3825,6 +3851,7 @@ router.put('/users/:id/profile', requireSuperAdmin, async (req, res) => {
       user.ruknId = ruknId.trim();
     }
 
+    const previousDistrict = user.district;
     if (name !== undefined) user.name = name.trim();
     if (gender !== undefined) user.gender = gender;
     if (district !== undefined) user.district = district.trim();
@@ -3833,8 +3860,18 @@ router.put('/users/:id/profile', requireSuperAdmin, async (req, res) => {
     if (contactNo !== undefined) user.contactNo = contactNo.trim();
     if (emailId !== undefined) user.emailId = emailId.trim();
     if (country !== undefined) user.country = country.trim();
+    const wasAbroad = user.isAbroad;
     if (typeof isAbroad === 'boolean') user.isAbroad = isAbroad;
     if (!user.isAbroad) {
+      // Back from abroad: the strings still hold the abroad place unless a
+      // Kerala location came with this request.
+      if (wasAbroad && (!unit || !unit.trim() || unit.trim() === '-')) {
+        return res.status(400).json({ success: false, message: "Choose the member's Kerala district, area and unit" });
+      }
+      if (wasAbroad && country === undefined) user.country = '';
+      if (wasAbroad || (district !== undefined && district.trim() !== previousDistrict)) {
+        await rejectAbroadDistrict(user.district);
+      }
       user.abroadCountry = null;
       user.abroadArea = null;
       user.abroadUnit = null;
@@ -3842,6 +3879,8 @@ router.put('/users/:id/profile', requireSuperAdmin, async (req, res) => {
       if (abroadCountry !== undefined) user.abroadCountry = abroadCountry || null;
       if (abroadArea !== undefined) user.abroadArea = abroadArea || null;
       if (abroadUnit !== undefined) user.abroadUnit = abroadUnit || null;
+      // Abroad: the location strings come from the abroad country > area > unit.
+      await applyAbroadLocation(user);
     }
     if (typeof isActive === 'boolean') user.isActive = isActive;
     if (memberCategory !== undefined) applyMemberCategory(user, memberCategory, 'Admin');
@@ -3854,6 +3893,7 @@ router.put('/users/:id/profile', requireSuperAdmin, async (req, res) => {
       .populate('abroadUnit', 'title');
     res.json({ success: true, message: 'User updated successfully', data: { user: updated } });
   } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
     console.error('Update user profile error:', error);
     if (error.code === 11000) return res.status(409).json({ success: false, message: 'Rukn ID is already in use' });
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
@@ -3878,24 +3918,31 @@ router.put('/users/:id/transfer', requireSuperAdmin, async (req, res) => {
     };
 
     if (typeof isAbroad === 'boolean' && isAbroad) {
-      // Transfer to abroad
+      // Transfer to abroad: the location strings follow the abroad refs.
       user.isAbroad = true;
       user.abroadCountry = abroadCountry || null;
       user.abroadArea = abroadArea || null;
       user.abroadUnit = abroadUnit || null;
+      await applyAbroadLocation(user);
     } else if (typeof isAbroad === 'boolean' && !isAbroad) {
       // Clear abroad status; apply new location
+      if (user.isAbroad) user.country = ''; // it held the abroad country
       user.isAbroad = false;
       user.abroadCountry = null;
       user.abroadArea = null;
       user.abroadUnit = null;
       if (!unit) return res.status(400).json({ success: false, message: 'Target unit is required when not marking as abroad' });
+      await rejectAbroadDistrict(district !== undefined ? district : user.district);
       if (district !== undefined) user.district = district.trim();
       if (area !== undefined) user.area = area.trim();
       user.unit = unit.trim();
     } else {
       // No abroad flag provided — treat as a pure location transfer
       if (!unit) return res.status(400).json({ success: false, message: 'Target unit is required' });
+      if (user.isAbroad) {
+        return res.status(400).json({ success: false, message: 'This member is abroad. Choose Abroad or Kerala in the transfer.' });
+      }
+      await rejectAbroadDistrict(district !== undefined ? district : user.district);
       if (district !== undefined) user.district = district.trim();
       if (area !== undefined) user.area = area.trim();
       user.unit = unit.trim();
@@ -3918,6 +3965,7 @@ router.put('/users/:id/transfer', requireSuperAdmin, async (req, res) => {
       data: { user: updated, previousLocation }
     });
   } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
     console.error('Transfer user error:', error);
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
   }

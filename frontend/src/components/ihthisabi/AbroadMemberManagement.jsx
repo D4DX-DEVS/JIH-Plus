@@ -3,6 +3,7 @@ import { api } from '../../utils/ihthisabi/api'
 import { Plus, Pencil, Trash2, ChevronDown, ChevronRight, User, Globe, MapPin, Building2, Phone, Mail, X, Loader2, SlidersHorizontal } from 'lucide-react'
 import toast from 'react-hot-toast'
 import ConfirmationModal from './ConfirmationModal'
+import PageHeader from './PageHeader'
 
 const EMPTY_FORM = {
   ruknId: '', name: '', gender: 'Male',
@@ -260,17 +261,16 @@ const AbroadMemberManagement = () => {
   })
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="hidden items-center justify-between gap-2 sm:flex">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900">Abroad Members</h2>
-          <p className="text-sm text-gray-500 mt-1">Members grouped by Country → Area → Unit</p>
-        </div>
-        <button onClick={() => { setEditMember(null); setShowModal(true) }} className="btn-primary flex items-center gap-2">
-          <Plus className="w-4 h-4" /> Add Member
-        </button>
-      </div>
+    <div>
+      <PageHeader
+        title="Abroad Members"
+        subtitle="Members grouped by country, area and unit"
+        actions={
+          <button onClick={() => { setEditMember(null); setShowModal(true) }} className="ih-band-btn hidden sm:inline-flex">
+            <Plus className="w-4 h-4" /> Add Member
+          </button>
+        }
+      />
       <button
         onClick={() => { setEditMember(null); setShowModal(true) }}
         title="Add Member"
@@ -280,14 +280,14 @@ const AbroadMemberManagement = () => {
         <Plus className="w-5 h-5" />
       </button>
 
-      {/* Filters */}
-      <div className="flex items-center gap-2">
+      {/* Filters: the country select folds behind the toggle on phones */}
+      <div className="ih-surface mb-3 flex flex-wrap items-center gap-2 p-2.5 sm:p-3 lg:mb-4">
         <input
           type="text"
           placeholder="Search by name or Rukn ID..."
           value={searchText}
           onChange={e => setSearchText(e.target.value)}
-          className="form-input flex-1 min-w-0 text-base sm:text-sm sm:max-w-xs"
+          className="form-input flex-1 min-w-0 text-base sm:text-sm sm:max-w-md"
         />
         <button
           type="button"
@@ -299,17 +299,15 @@ const AbroadMemberManagement = () => {
           <SlidersHorizontal className="w-4 h-4" />
           {filterCountry && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-primary" />}
         </button>
-        <span className="hidden sm:inline text-sm text-gray-400 ml-auto">{filtered.length} member{filtered.length !== 1 ? 's' : ''}</span>
-      </div>
-      <div className={`${filtersOpen ? 'flex' : 'hidden'} items-center gap-3 flex-wrap sm:flex`}>
-        <select value={filterCountry} onChange={e => setFilterCountry(e.target.value)} className="form-input max-w-xs">
+        <select value={filterCountry} onChange={e => setFilterCountry(e.target.value)}
+          className={`${filtersOpen ? 'block' : 'hidden'} form-input w-full sm:block sm:w-56`}>
           <option value="">All Countries</option>
           {countries.map(c => <option key={c._id} value={c._id}>{c.title}</option>)}
         </select>
         {(searchText || filterCountry) && (
           <button onClick={() => { setSearchText(''); setFilterCountry('') }} className="text-sm text-gray-500 hover:text-gray-700 underline">Clear</button>
         )}
-        <span className="sm:hidden text-sm text-gray-400 ml-auto">{filtered.length} member{filtered.length !== 1 ? 's' : ''}</span>
+        <span className={`${filtersOpen ? '' : 'hidden'} ml-auto text-sm text-gray-500 sm:inline`}>{filtered.length} member{filtered.length !== 1 ? 's' : ''}</span>
       </div>
 
       {/* Grouped list */}
@@ -325,7 +323,9 @@ const AbroadMemberManagement = () => {
           {!searchText && !filterCountry && <p className="text-sm text-gray-400 mt-1">Click "Add Member" to create the first abroad member</p>}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className={`grid items-start gap-3 lg:gap-4 ${
+          ['', '', 'lg:grid-cols-2'][Object.keys(grouped).length] ?? 'lg:grid-cols-2 2xl:grid-cols-3'
+        }`}>
           {Object.entries(grouped).map(([cKey, country]) => {
             const cExpanded = expanded[cKey] !== false
             const totalMembers = Object.values(country.areas).flatMap(a => Object.values(a.units)).flatMap(u => u.members).length

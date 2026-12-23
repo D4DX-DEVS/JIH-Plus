@@ -1,12 +1,13 @@
 import NumericInput from "../../components/NumericInput";
 import React, { useState, useEffect, useCallback } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { api } from '../../utils/ihthisabi/api'
 import ConfirmationModal from '../../components/ihthisabi/ConfirmationModal'
 import toast from 'react-hot-toast'
 import {
   Plus, Edit2, Trash2, Copy, Eye, ChevronDown, ChevronUp,
-  GripVertical, X, Check, FileText, Save, ArrowLeft, Send
+  GripVertical, X, Check, FileText, Save, Send
 } from 'lucide-react'
 
 const QUARTER_NAMES = { 1: 'Q1 (Jan-Mar)', 2: 'Q2 (Apr-Jun)', 3: 'Q3 (Jul-Sep)', 4: 'Q4 (Oct-Dec)' }
@@ -369,30 +370,26 @@ const FormManagement = () => {
 
   if (view === 'editor' && editingForm) {
     return (
-      <div className="ih-screen bg-gray-50 p-3 sm:p-6">
-        <div className="max-w-4xl mx-auto">
-          {/* Header */}
-          <div className="flex items-center justify-between mb-6">
-            <button onClick={() => { setView('list'); setEditingForm(null) }}
-              className="flex items-center py-2 text-gray-600 hover:text-gray-900 transition-colors">
-              <ArrowLeft className="w-5 h-5 mr-2" />
-              Back to Forms
-            </button>
-            <div className="flex gap-2">
-              <button onClick={handleSave} disabled={savingForm} title="Save Form"
-                className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-black text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 transition-colors">
-                <Save className="w-4 h-4" />
-                <span className="hidden sm:inline">{savingForm ? 'Saving...' : 'Save Form'}</span>
-              </button>
+      <div className="ih-screen bg-gray-50">
+        <div className="ih-page-shell">
+          <PageHeader
+            title={editingForm._id ? 'Edit Form' : 'New Form'}
+            onPhone="all"
+            back={{ label: 'Back to Forms', onClick: () => { setView('list'); setEditingForm(null) } }}
+            actions={<>
               {editingForm._id && editingForm.status === 'draft' && (
                 <button onClick={() => setConfirmAction({ type: 'publish', formId: editingForm._id })} title="Publish"
-                  className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+                  className="ih-band-btn ih-band-btn-quiet">
                   <Send className="w-4 h-4" />
                   <span className="hidden sm:inline">Publish</span>
                 </button>
               )}
-            </div>
-          </div>
+              <button onClick={handleSave} disabled={savingForm} title="Save Form" className="ih-band-btn">
+                <Save className="w-4 h-4" />
+                <span className="hidden sm:inline">{savingForm ? 'Saving...' : 'Save Form'}</span>
+              </button>
+            </>}
+          />
 
           {/* Form Settings */}
           <div className="ih-surface p-3 sm:p-6 mb-6">
@@ -631,21 +628,16 @@ const FormManagement = () => {
 
   return (
     <div className="ih-screen bg-gray-50">
-      <div className="ih-page-shell max-w-5xl">
-        {/* Header */}
-        {/* Title is hidden on mobile — the sticky app bar already names the page. */}
-        <div className="mb-2 flex items-center justify-between gap-2 sm:mb-3">
-          <div className="hidden min-w-0 lg:block">
-            <h1 className="ih-page-title">Form Management</h1>
-            <p className="ih-page-subtitle">Create and manage quarterly submission forms</p>
-          </div>
-          <button onClick={handleCreateNew}
-            className="hidden min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[#161F2F] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1a2538] sm:flex sm:min-h-0 sm:px-4 sm:py-2.5 sm:text-sm">
-            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span className="sm:hidden">New form</span>
-            <span className="hidden sm:inline">Create New Form</span>
-          </button>
-        </div>
+      <div className="ih-page-shell">
+        <PageHeader
+          title="Form Management"
+          subtitle="Create and manage quarterly submission forms"
+          actions={
+            <button onClick={handleCreateNew} className="ih-band-btn">
+              <Plus className="h-4 w-4" /> Create New Form
+            </button>
+          }
+        />
 
         <button onClick={handleCreateNew} title="New form" aria-label="New form" className="ih-fab">
           <Plus className="h-5 w-5" />
@@ -687,11 +679,11 @@ const FormManagement = () => {
             </button>
           </div>
         ) : (
-          <div className="ih-section-card ih-list overflow-hidden">
+          <div className="ih-list-grid">
             {forms.map(form => {
               const published = form.status === 'published'
               return (
-              <div key={form._id} className="flex items-center gap-3 px-3 py-3 transition-colors hover:bg-gray-50 sm:px-4 sm:py-3.5">
+              <div key={form._id} className="flex items-center gap-3 px-3 py-3 transition-colors hover:bg-gray-50 max-sm:flex-wrap sm:px-4 sm:py-3.5">
                 <div className={`flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl ${
                   published ? 'bg-[#161F2F] text-white' : 'bg-gray-100 text-gray-500'
                 }`}>
@@ -717,7 +709,7 @@ const FormManagement = () => {
                   </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-gray-50 p-0.5">
+                <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-gray-50 p-0.5 max-sm:w-full max-sm:justify-end">
                   <button onClick={() => handleEdit(form._id)} title="Edit"
                     className="ih-action ih-action-edit">
                     <Edit2 className="w-3.5 h-3.5" />

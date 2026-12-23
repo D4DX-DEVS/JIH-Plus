@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
@@ -11,8 +12,6 @@ import {
   Send, 
   AlertCircle,
   X,
-  ArrowLeft,
-  Calendar,
   MapPin,
   FileText,
   MessageSquare,
@@ -676,59 +675,39 @@ const AlternativeSubmissionForm = () => {
 
     return (
       <>
-        <div className="ih-screen bg-gray-50 py-3 sm:py-8">
-          <div className="max-w-4xl mx-auto px-3 sm:px-4">
-            <button
-              onClick={() => {
-                // Navigate based on user role
-                if (authUser?.role === 'admin') {
-                  navigate('/ihthisabi/admin/submissions')
-                } else {
-                  navigate(getSubmitFormPath())
-                }
+        <div className="ih-screen bg-gray-50">
+          <div className="ih-page-shell">
+            <PageHeader
+              title="Alternative Submission Details"
+              subtitle={submission.periodDisplay || 'N/A'}
+              onPhone="all"
+              back={{
+                label: authUser?.role === 'admin' ? 'Back to Submissions' : 'Back to Quarter Selection',
+                onClick: () => {
+                  // Navigate based on user role
+                  if (authUser?.role === 'admin') {
+                    navigate('/ihthisabi/admin/submissions')
+                  } else {
+                    navigate(getSubmitFormPath())
+                  }
+                },
               }}
-              className="mb-6 flex items-center py-2.5 text-gray-600 hover:text-gray-900 transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5 mr-2" />
-              {authUser?.role === 'admin' ? 'Back to Submissions' : 'Back to Quarter Selection'}
-            </button>
+              actions={isOwner && (<>
+                <button onClick={() => setDeleteModal({ isOpen: true })} className="ih-band-btn ih-band-btn-quiet">
+                  <Trash2 className="w-4 h-4" />
+                  Delete
+                </button>
+                <button onClick={() => navigate(`/ihthisabi/alternative-submission?edit=${id}`)} className="ih-band-btn">
+                  <Edit className="w-4 h-4" />
+                  Edit
+                </button>
+              </>)}
+            />
 
-            <div className="bg-white rounded-lg shadow-sm p-3 sm:p-6 mb-6">
-              <div className="flex items-start justify-between mb-6">
-                <div>
-                  <h1 className="hidden lg:block text-3xl font-bold text-gray-900 mb-2">Alternative Submission Details</h1>
-                  <p className="text-gray-600">{submission.periodDisplay || 'N/A'}</p>
-                </div>
-                {isOwner && (
-                  <div className="flex space-x-2">
-                    <button
-                      onClick={() => navigate(`/ihthisabi/alternative-submission?edit=${id}`)}
-                      className="flex items-center px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                    >
-                      <Edit className="w-4 h-4 mr-2" />
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => setDeleteModal({ isOpen: true })}
-                      className="flex items-center px-4 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4 mr-2" />
-                      Delete
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-6">
-                {/* Submission Period */}
-                <div className="border-b pb-4">
-                  <div className="flex items-center text-gray-700 mb-2">
-                    <Calendar className="w-5 h-5 mr-2" />
-                    <span className="font-semibold">Submission Period</span>
-                  </div>
-                  <p className="text-gray-900 ml-7">{submission.periodDisplay || 'N/A'}</p>
-                </div>
-
+            <div className={`grid items-start gap-3 lg:gap-4 ${
+              authUser?.role === 'admin' || submission.adminReply?.message ? 'xl:grid-cols-2' : ''
+            }`}>
+              <div className="ih-surface min-w-0 space-y-4 p-4 sm:p-5">
                 {/* Type */}
                 <div className="border-b pb-4">
                   <div className="flex items-center text-gray-700 mb-2">
@@ -779,6 +758,17 @@ const AlternativeSubmissionForm = () => {
                   </div>
                 </div>
 
+                {/* Timestamps */}
+                <div className="text-sm text-gray-500 space-y-1">
+                  <p>Created: {formatDate(submission.createdAt)}</p>
+                  {submission.updatedAt && submission.updatedAt !== submission.createdAt && (
+                    <p>Last Updated: {formatDate(submission.updatedAt)}</p>
+                  )}
+                </div>
+              </div>
+
+              {(authUser?.role === 'admin' || submission.adminReply?.message) && (
+              <div className="min-w-0 space-y-3 lg:space-y-4">
                 {/* Admin Reply - Display */}
                 {submission.adminReply?.message && (
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
@@ -869,15 +859,8 @@ const AlternativeSubmissionForm = () => {
                     </div>
                   </div>
                 )}
-
-                {/* Timestamps */}
-                <div className="text-sm text-gray-500 space-y-1">
-                  <p>Created: {formatDate(submission.createdAt)}</p>
-                  {submission.updatedAt && submission.updatedAt !== submission.createdAt && (
-                    <p>Last Updated: {formatDate(submission.updatedAt)}</p>
-                  )}
-                </div>
               </div>
+              )}
             </div>
           </div>
         </div>

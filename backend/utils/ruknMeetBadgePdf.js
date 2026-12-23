@@ -8,8 +8,9 @@ const sharp = require('sharp');
 // Rukn Meet entry passes as a print-ready PDF: A3 portrait, 9 badges a page.
 
 // What the "FOR AGENDA" QR opens, the same on every badge.
-// PLACEHOLDER: replace with the real agenda link before the final print run.
-const AGENDA_QR_TEXT = 'https://jihkerala.org';
+// It holds the PDF's own address, so it never expires, but the file must stay at
+// this address: to change the programme, upload the new PDF over the old one.
+const AGENDA_QR_TEXT = 'https://d4dx-storage.blr1.cdn.digitaloceanspaces.com/uploads/documents/test/Members%20Conference%20Program%202027.pdf';
 
 const ASSETS = path.join(__dirname, '..', 'assets', 'rukn-meet');
 const TEMPLATE = path.join(ASSETS, 'badge.jpg');
@@ -35,7 +36,7 @@ const U = BADGE.w / 6000;
 const PHOTO = { x: 2437, y: 3799, w: 1260, h: 1500, r: 190 };
 // `level` is the QR's error correction: higher survives more wear, lower keeps
 // the squares of the small agenda QR big enough to scan.
-const AGENDA_QR = { cx: 963.5, cy: 8333.5, size: 780, level: 'M' };
+const AGENDA_QR = { cx: 963.5, cy: 8333.5, size: 830, level: 'L' };
 const PASS_QR = { cx: 5074, cy: 7893, size: 1000, level: 'Q' };
 const FIELD_X = 1390;
 const FIELDS = [

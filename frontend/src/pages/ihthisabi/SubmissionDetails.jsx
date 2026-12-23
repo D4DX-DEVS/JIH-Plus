@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { api } from '../../utils/ihthisabi/api'
@@ -12,7 +13,6 @@ import {
   Trash2,
   Edit,
   Star,
-  X as CloseIcon,
   AlertCircle
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -249,79 +249,73 @@ const SubmissionDetails = ({ userRole }) => {
   }
 
   return (
-    <div className="ih-screen bg-gray-50 py-4 sm:py-6 px-4">
-      <div className="max-w-5xl mx-auto relative">
-        {/* Align close with this report header rather than the app viewport. */}
-        <button
-          onClick={() => navigate(backPath)}
-          className="absolute top-2 right-2 z-10 flex items-center justify-center w-11 h-11 rounded-xl text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-violet-500"
-          aria-label="Close"
-        >
-          <CloseIcon className="w-5 h-5" />
-        </button>
-        {/* Header Card */}
-        <div className="bg-white border border-gray-200 rounded-2xl pl-4 pr-16 py-4 sm:pl-6 sm:pr-20 sm:py-6 mb-4 space-y-4 sm:space-y-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              {/* App bar already titles this screen on mobile */}
-              <h1 className="hidden lg:block text-2xl font-semibold text-gray-900 brand-font">സമർപ്പണ വിവരങ്ങൾ</h1>
-              <p className="text-sm text-gray-500 mt-1 break-words leading-relaxed">പ്രതിമാസ പ്രവർത്തന റിപ്പോർട്ട്: {submission.periodDisplay}</p>
-            </div>
-            <div className="flex items-center gap-2">
+    <div className="ih-screen bg-gray-50">
+      <div className="ih-page-shell">
+        <PageHeader
+          title="സമർപ്പണ വിവരങ്ങൾ"
+          subtitle={`പ്രതിമാസ പ്രവർത്തന റിപ്പോർട്ട്: ${submission.periodDisplay}`}
+          onPhone="all"
+          back={{ label: 'Back', onClick: () => navigate(backPath) }}
+          actions={<>
+            <button onClick={handleDelete} className="ih-band-btn ih-band-btn-quiet">
+              <Trash2 className="w-4 h-4" />
+              Delete
+            </button>
+            <button onClick={() => navigate(editPath)} className="ih-band-btn">
+              <Edit className="w-4 h-4" />
+              Edit
+            </button>
+          </>}
+        />
 
-              <button
-                onClick={() => navigate(editPath)}
-                className="min-h-[44px] lg:min-h-0 flex-1 sm:flex-none px-4 py-2 bg-[#161F2F] text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1 hover:bg-[#1a2538]"
-              >
-                <Edit className="w-4 h-4" />
-                Edit
-              </button>
-              <button
-                onClick={handleDelete}
-                className="min-h-[44px] lg:min-h-0 flex-1 sm:flex-none px-4 py-2 bg-red-50 text-red-700 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 hover:bg-red-100"
-              >
-                <Trash2 className="w-4 h-4" />
-                Delete
-              </button>
+        <div className="grid items-start gap-3 lg:gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="space-y-3 lg:space-y-4 xl:order-2">
+          <dl className="ih-surface grid gap-4 p-4 sm:grid-cols-3 sm:px-5 xl:grid-cols-1">
+            <div>
+              <dt className="text-xs text-gray-500">Submitted by</dt>
+              <dd className="mt-0.5 text-sm font-semibold text-gray-900">{submission.ruknName || 'N/A'}</dd>
+              <dd className="text-xs text-gray-500">{submission.role || (user?.role || 'rukn')}</dd>
             </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-gray-50 rounded-2xl border border-gray-200 p-4">
-              <p className="text-xs text-gray-500 uppercase tracking-wide">Submitted By</p>
-              <p className="font-semibold text-gray-900">{submission.ruknName || 'N/A'}</p>
-              <p className="text-xs text-gray-500">{submission.role || (user?.role || 'rukn')}</p>
-            </div>
-            <div className="bg-gray-50 rounded-2xl border border-gray-200 p-4">
-              <p className="text-xs text-gray-500 uppercase tracking-wide">Submitted On</p>
-              <p className="font-semibold text-gray-900">
-                {new Date(submission.createdAt).toLocaleString('en-IN', { 
-                  year: 'numeric', 
-                  month: 'long', 
-                  day: 'numeric', 
-                  hour: '2-digit', 
+            <div>
+              <dt className="text-xs text-gray-500">Submitted on</dt>
+              <dd className="mt-0.5 text-sm font-semibold text-gray-900">
+                {new Date(submission.createdAt).toLocaleString('en-IN', {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric',
+                  hour: '2-digit',
                   minute: '2-digit'
                 })}
+              </dd>
+              <dd className="text-xs text-gray-500">Q{submission.submissionPeriod?.quarter || 'N/A'} {submission.submissionPeriod?.year || 'N/A'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-gray-500">Unit and area</dt>
+              <dd className="mt-0.5 text-sm font-semibold text-gray-900">{submission.unit || 'N/A'}</dd>
+              <dd className="text-xs text-gray-500">{[submission.area, submission.district].filter(Boolean).join(', ')}</dd>
+            </div>
+          </dl>
+
+          {/* Admin Feedback */}
+          {submission.adminReply?.message && (
+            <div className="rounded-2xl bg-[#E8ECF5] p-4 sm:px-5">
+              <h2 className="text-sm font-semibold text-[#02075D]">Admin reply</h2>
+              <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-gray-900 [overflow-wrap:anywhere]">
+                {submission.adminReply?.message}
               </p>
-              <p className="text-xs text-gray-500 mt-1">Q{submission.submissionPeriod?.quarter || 'N/A'} • {submission.submissionPeriod?.year || 'N/A'}</p>
+              <p className="mt-2 text-xs text-[#475069]">
+                {submission.adminReply?.repliedBy?.name || submission.adminReply?.repliedBy?.username || 'Admin'},{' '}
+                {submission.adminReply?.repliedAt ? new Date(submission.adminReply.repliedAt).toLocaleString('en-IN', {
+                  year: 'numeric', month: 'short', day: 'numeric'
+                }) : 'date not available'}
+              </p>
             </div>
-            <div className="bg-gray-50 rounded-2xl border border-gray-200 p-4">
-              <p className="text-xs text-gray-500 uppercase tracking-wide">Unit / Area</p>
-              <p className="font-semibold text-gray-900">{submission.unit || 'N/A'}</p>
-              <p className="text-xs text-gray-500 mt-1">{submission.area ? `${submission.area} • ` : ''}{submission.district || ''}</p>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Form Details */}
-        <div className="bg-white rounded-3xl border border-gray-200 shadow-sm divide-y divide-gray-100">
-          {isDynamicSubmission ? (
-            <>
-              <div className="p-5 bg-blue-50 rounded-t-3xl">
-                <p className="text-sm text-blue-700 font-medium">Dynamic Form Submission</p>
-              </div>
-              {renderDynamicFormDetails()}
-            </>
-          ) : (
+        <div className="ih-surface min-w-0 divide-y divide-gray-100 2xl:grid 2xl:grid-cols-2 2xl:divide-y-0 2xl:[&>*]:border-b 2xl:[&>*]:border-gray-100 2xl:[&>*:nth-child(odd)]:border-r">
+          {isDynamicSubmission ? renderDynamicFormDetails() : (
           <>
           {/* Question 1 */}
           <div className="p-5">
@@ -491,34 +485,6 @@ const SubmissionDetails = ({ userRole }) => {
           </>
           )}
         </div>
-
-        {/* Admin Feedback */}
-        {submission.adminReply?.message && (
-          <div className="mt-6 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-3xl p-6 shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold text-blue-600 uppercase tracking-wide">Admin Reply</p>
-                <p className="text-sm text-gray-800">
-                  {submission.adminReply?.message}
-                </p>
-              </div>
-              <div className="text-right text-xs text-gray-500">
-                <p className="font-semibold text-gray-900">
-                  {submission.adminReply?.repliedBy?.name || submission.adminReply?.repliedBy?.username || 'Admin'}
-                </p>
-                <p>
-                  {submission.adminReply?.repliedAt ? new Date(submission.adminReply.repliedAt).toLocaleString('en-IN', {
-                    year: 'numeric', month: 'short', day: 'numeric'
-                  }) : 'Date not available'}
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Footer */}
-        <div className="mt-6 text-xs text-gray-500 text-center">
-          Submitted on: {new Date(submission.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
         </div>
       </div>
 

@@ -1,5 +1,6 @@
 import NumericInput from "../../components/NumericInput";
 import React, { useState, useEffect, useMemo, useRef } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { useForm, Controller } from 'react-hook-form'
@@ -19,7 +20,6 @@ import {
   AlertCircle,
   CheckCircle,
   Calendar,
-  X,
   Star,
   FileText
 } from 'lucide-react'
@@ -1211,12 +1211,12 @@ const SubmissionForm = ({ userRole }) => {
       <div
         key={qId}
         ref={(el) => { dynamicFieldRefs.current[qId] = el }}
-        className="card bg-white border border-gray-200 rounded-3xl shadow-sm"
+        className="card bg-white border border-gray-200 rounded-2xl shadow-sm"
       >
-        <div className="card-header rounded-t-2xl bg-[#161F2F] px-3 py-2.5 sm:rounded-t-3xl sm:px-6 sm:py-4">
-          <h3 id={labelId} className="text-[13px] font-semibold leading-snug text-white sm:text-lg">
+        <div className="card-header rounded-t-2xl px-3 py-2.5 sm:px-5 sm:py-3">
+          <h3 id={labelId} className="text-[13px] font-semibold leading-snug text-gray-900 sm:text-base">
             {qIndex + 1}. {label}
-            {question.isRequired && <><span className="text-red-400 ml-1">*</span><span className="sr-only"> required</span></>}
+            {question.isRequired && <><span className="text-red-500 ml-1">*</span><span className="sr-only"> required</span></>}
           </h3>
         </div>
         <div className="card-body p-3 sm:p-6">
@@ -1362,31 +1362,24 @@ const SubmissionForm = ({ userRole }) => {
     return (
       <>
 
-        <div className="mx-auto max-w-5xl space-y-3 px-2.5 py-3 sm:space-y-6 sm:px-4 sm:py-10">
-          <div className="relative space-y-3 rounded-2xl border border-gray-200 bg-white pl-3.5 pr-16 py-3 sm:space-y-4 sm:rounded-3xl sm:pl-8 sm:pr-20 sm:py-8">
-            <button type="button" onClick={() => attemptNavigateAway(dashboardPath)} aria-label="Close report"
-              className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-xl text-gray-600 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-violet-500">
-              <X className="h-5 w-5" />
-            </button>
-            <div className="flex flex-col gap-2 sm:gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <h1 className="hidden lg:block text-lg font-bold leading-snug text-gray-900 sm:text-3xl">
-                  {dynamicForm.title || 'ത്രൈമാസ പ്രവർത്തന റിപ്പോർട്ട്'}
-                </h1>
-                <p className="mt-0.5 text-[11px] text-gray-500 sm:mt-1 sm:text-sm">{quarterDetail}</p>
-              </div>
-              <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-700 sm:bg-transparent sm:px-0 sm:py-0 sm:text-sm sm:text-gray-600">
-                <Calendar className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
-                <span>{quarterLabel}</span>
-              </div>
-            </div>
-          </div>
+        <div className="ih-page-shell">
+          <PageHeader
+            title={dynamicForm.title || 'ത്രൈമാസ പ്രവർത്തന റിപ്പോർട്ട്'}
+            subtitle={quarterDetail}
+            onPhone="all"
+            back={{ label: 'Close report', onClick: () => attemptNavigateAway(dashboardPath) }}
+            aside={
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#262E8C]/90 px-3 py-1.5 text-xs font-semibold sm:text-sm">
+                <Calendar className="h-4 w-4" /> {quarterLabel}
+              </span>
+            }
+          />
 
-          <form onSubmit={onDynamicSubmit} className="space-y-3 pb-6 sm:space-y-8 sm:pb-12">
+          <form onSubmit={onDynamicSubmit} className="grid gap-3 pb-6 lg:gap-4 xl:grid-cols-2 [&>*]:min-w-0">
             {/* Basic Information */}
-            <div className="card rounded-2xl border border-gray-200 bg-white shadow-sm sm:rounded-3xl">
-              <div className="card-header rounded-t-2xl bg-[#161F2F] px-3 py-2.5 sm:rounded-t-3xl sm:px-6 sm:py-4">
-                <h3 className="text-[13px] font-semibold leading-snug text-white sm:text-lg">Basic Information</h3>
+            <div className="card rounded-2xl border border-gray-200 bg-white shadow-sm xl:col-span-2">
+              <div className="card-header rounded-t-2xl px-3 py-2.5 sm:px-5 sm:py-3">
+                <h3 className="text-[13px] font-semibold leading-snug text-gray-900 sm:text-base">Basic Information</h3>
               </div>
               <div className="card-body space-y-2.5 p-3 sm:space-y-4 sm:px-6 sm:py-4">
                 {isAbroadUser ? (
@@ -1465,7 +1458,7 @@ const SubmissionForm = ({ userRole }) => {
             )}
 
             {/* Submit Button */}
-            <div className="flex justify-center pt-4">
+            <div className="flex justify-center pt-2 xl:col-span-2">
               <button type="submit" disabled={loading}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-black px-8 py-3 text-sm font-semibold text-white shadow-lg transition-all hover:bg-primary/90 disabled:opacity-50 sm:w-auto sm:rounded-2xl sm:px-12 sm:py-4 sm:text-lg">
                 {loading ? (
@@ -1500,37 +1493,28 @@ const SubmissionForm = ({ userRole }) => {
   return (
     <>
 
-      <div className="mx-auto max-w-5xl space-y-3 px-2.5 py-3 sm:space-y-6 sm:px-4 sm:py-10">
-        <div className="relative space-y-3 rounded-2xl border border-gray-200 bg-white pl-3.5 pr-16 py-3 sm:space-y-4 sm:rounded-3xl sm:pl-8 sm:pr-20 sm:py-8">
-          <button type="button" onClick={() => attemptNavigateAway(dashboardPath)} aria-label="Close report"
-            className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-xl text-gray-600 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-violet-500">
-            <X className="h-5 w-5" />
-          </button>
-          <div className="flex flex-col gap-2 sm:gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h1 className="hidden lg:block text-lg font-bold leading-snug text-gray-900 sm:text-3xl">
-                {editMode ? 'തിരുത്തുക' : 'ത്രൈമാസ പ്രവർത്തന റിപ്പോർട്ട്'}
-              </h1>
-              <p className="mt-0.5 text-[11px] text-gray-500 sm:mt-1 sm:text-sm">
-                {quarterDetail}
-              </p>
-            </div>
-            <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-700 sm:bg-transparent sm:px-0 sm:py-0 sm:text-sm sm:text-gray-600">
-              <Calendar className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
-              <span>{quarterLabel}</span>
-            </div>
-          </div>
-        </div>
+      <div className="ih-page-shell">
+        <PageHeader
+          title={editMode ? 'തിരുത്തുക' : 'ത്രൈമാസ പ്രവർത്തന റിപ്പോർട്ട്'}
+          subtitle={quarterDetail}
+          onPhone="all"
+          back={{ label: 'Close report', onClick: () => attemptNavigateAway(dashboardPath) }}
+          aside={
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#262E8C]/90 px-3 py-1.5 text-xs font-semibold sm:text-sm">
+              <Calendar className="h-4 w-4" /> {quarterLabel}
+            </span>
+          }
+        />
 
         <form
           id="submissionForm"
           onSubmit={handleSubmit(onSubmit)}
-          className="space-y-3 pb-6 sm:space-y-8 sm:pb-12"
+          className="grid gap-3 pb-6 lg:gap-4 xl:grid-cols-2 [&>*]:min-w-0"
         >
         {/* Basic Information */}
-        <div className="card rounded-2xl border border-gray-200 bg-white shadow-sm sm:rounded-3xl">
-          <div className="card-header rounded-t-2xl bg-[#161F2F] px-3 py-2.5 sm:rounded-t-3xl sm:px-6 sm:py-4">
-            <h3 className="text-[13px] font-semibold leading-snug text-white sm:text-lg">
+        <div className="card rounded-2xl border border-gray-200 bg-white shadow-sm xl:col-span-2">
+          <div className="card-header rounded-t-2xl px-3 py-2.5 sm:px-5 sm:py-3">
+            <h3 className="text-[13px] font-semibold leading-snug text-gray-900 sm:text-base">
               Basic Information
             </h3>
           </div>
@@ -2264,7 +2248,7 @@ const SubmissionForm = ({ userRole }) => {
           </div>
         </div>
 
-        <div className="flex flex-wrap justify-end gap-3 mt-8">
+        <div className="flex flex-wrap justify-end gap-3 pt-2 xl:col-span-2">
           <button
             type="button"
             onClick={() => attemptNavigateAway(dashboardPath)}

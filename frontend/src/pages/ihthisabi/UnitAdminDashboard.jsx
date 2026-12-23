@@ -1,5 +1,6 @@
 import ResponsiveTable from "../../components/tables/ResponsiveTable.jsx";
 import React, { useState, useEffect, useMemo, useRef } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../utils/ihthisabi/api'
@@ -501,23 +502,31 @@ const UnitAdminDashboard = () => {
   return (
     <div className="ih-screen bg-gray-50">
       <div className="ih-page-shell">
-        {/* Header */}
-        <div className="mb-2 sm:mb-4 hidden lg:block">
-          {/* The mobile app bar already names the page and shows the unit, so this header is desktop-only. */}
-          <h1 className="ih-page-title">Unit Admin Dashboard</h1>
-          <p className="ih-page-subtitle">
-            Welcome back, <span className="font-medium text-gray-900">{user?.name || 'Unit Admin'}</span>
-          </p>
-          <p className="ih-page-subtitle flex items-center gap-1 mt-0.5">
-            <MapPin className="w-3 h-3 shrink-0 text-[#7B4FF2]" />
-            <span className="truncate">{unit || 'Loading unit…'}</span>
-          </p>
-        </div>
+        <PageHeader
+          title="Unit Admin Dashboard"
+          subtitle={`Welcome back, ${user?.name || 'Unit Admin'}${unit ? `, ${unit}` : ''}`}
+          tabsLabel="Dashboard sections"
+          tabs={[
+            { key: 'overview', short: 'Overview', full: 'Overview' },
+            { key: 'my-submissions', short: 'My Forms', full: 'My Submissions', count: mySubmissionsPagination.total },
+            { key: 'members', short: 'Members', full: 'Members', count: unitMemberTotal },
+            { key: 'submissions', short: 'Unit Forms', full: 'Unit Submissions', count: submissionsPagination.total },
+            { key: 'admin-replies', short: 'S. Replies', full: 'Submission Replies', count: submissions.filter(s => s.adminReply?.message).length },
+            { key: 'unit-replies', short: 'U. Replies', full: 'Unit Replies', count: unitRepliesPagination.total },
+            { key: 'alternative-submissions', short: 'Alt. Forms', full: 'Alternate Submissions', count: alternativeSubmissionsPagination.total },
+          ].map(({ key, short, full, count }) => ({
+            key,
+            count,
+            label: <><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{full}</span></>,
+            active: activeTab === key,
+            onSelect: () => setActiveTab(key),
+          }))}
+        />
 
-        <ProfilePhotoBanner className="mb-3 sm:mb-6" />
+        <ProfilePhotoBanner className="mb-3 lg:mb-4" />
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-4 mb-3 sm:mb-6">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-3 lg:gap-4 mb-3 lg:mb-4">
           <div
             onClick={() => navigate('/ihthisabi/unitadmin/details?section=all')}
             className="ih-stat-card cursor-pointer hover:shadow-md active:scale-[0.99] transition"
@@ -602,76 +611,7 @@ const UnitAdminDashboard = () => {
           </div>
         </div>
 
-        {/* Tabs */}
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          {/* Section tabs — one scrolling row of pills on a plain surface. */}
-          <div className="border-b border-gray-100 px-3 py-2.5 sm:px-6">
-            <nav className="ih-pill-tabs" role="tablist" aria-label="Dashboard sections">
-              <button
-                onClick={() => setActiveTab('overview')}
-                type="button" role="tab" aria-selected={activeTab === 'overview'}
-                className={`ih-pill-tab ${activeTab === 'overview' ? 'ih-pill-tab-active' : ''}`}
-              >
-                <span className="hidden sm:inline">Overview</span>
-                <span className="sm:hidden">Overview</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('my-submissions')}
-                type="button" role="tab" aria-selected={activeTab === 'my-submissions'}
-                className={`ih-pill-tab ${activeTab === 'my-submissions' ? 'ih-pill-tab-active' : ''}`}
-              >
-                <span className="hidden sm:inline">My Submissions ({mySubmissionsPagination.total})</span>
-                <span className="sm:hidden">My Forms</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('members')}
-                type="button" role="tab" aria-selected={activeTab === 'members'}
-                className={`ih-pill-tab ${activeTab === 'members' ? 'ih-pill-tab-active' : ''}`}
-              >
-                <span className="hidden sm:inline">Members ({unitMemberTotal})</span>
-                <span className="sm:hidden">Members</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('submissions')}
-                type="button" role="tab" aria-selected={activeTab === 'submissions'}
-                className={`ih-pill-tab ${activeTab === 'submissions' ? 'ih-pill-tab-active' : ''}`}
-              >
-                <span className="hidden sm:inline">Unit Submissions ({submissionsPagination.total})</span>
-                <span className="sm:hidden">Unit Forms</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('admin-replies')}
-                type="button" role="tab" aria-selected={activeTab === 'admin-replies'}
-                className={`ih-pill-tab ${activeTab === 'admin-replies' ? 'ih-pill-tab-active' : ''}`}
-              >
-                <span className="hidden sm:inline">
-                  Submission Replies ({submissions.filter(s => s.adminReply?.message).length})
-                </span>
-                <span className="sm:hidden">S. Replies</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('unit-replies')}
-                type="button" role="tab" aria-selected={activeTab === 'unit-replies'}
-                className={`ih-pill-tab ${activeTab === 'unit-replies' ? 'ih-pill-tab-active' : ''}`}
-              >
-                <span className="hidden sm:inline">
-                  Unit Replies ({unitRepliesPagination.total})
-                </span>
-                <span className="sm:hidden">U. Replies</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('alternative-submissions')}
-                type="button" role="tab" aria-selected={activeTab === 'alternative-submissions'}
-                className={`ih-pill-tab ${activeTab === 'alternative-submissions' ? 'ih-pill-tab-active' : ''}`}
-              >
-                <span className="hidden sm:inline">
-                  Alternate Submissions ({alternativeSubmissionsPagination.total})
-                </span>
-                <span className="sm:hidden">Alt. Forms</span>
-              </button>
-            </nav>
-          </div>
-
+        <div className="ih-surface overflow-hidden">
           <div className="p-3 sm:p-4">
             {/* Overview Tab */}
             {activeTab === 'overview' && (
@@ -679,7 +619,7 @@ const UnitAdminDashboard = () => {
                 <div>
                   <h3 className="text-lg font-medium text-gray-900 mb-4">Recent Submissions</h3>
                   {submissions.slice(0, 5).length > 0 ? (
-                    <div className="space-y-3">
+                    <div className="grid gap-3 xl:grid-cols-2">
                       {submissions.slice(0, 5).map((submission) => {
                         const submissionId = submission.submissionId || submission._id
                         return (
@@ -865,7 +805,7 @@ const UnitAdminDashboard = () => {
 
             {/* Members Tab */}
             {activeTab === 'members' && (
-              <div className="space-y-2.5 md:space-y-4 md:rounded-3xl md:border md:border-gray-200 md:bg-white md:p-5 md:shadow-sm">
+              <div className="space-y-2.5 md:space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <h3 className="text-sm font-semibold text-gray-900 sm:text-lg">Unit Members</h3>

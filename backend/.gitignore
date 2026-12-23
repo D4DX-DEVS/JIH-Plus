@@ -19,3 +19,6 @@ Thumbs.db
 
 # Location Master migration output — contains generated unit/area login credentials
 location-migration-*.json
+
+# Abroad member location repair backups (scripts/syncAbroadMemberLocations.js)
+abroad-member-locations-backup-*.json
