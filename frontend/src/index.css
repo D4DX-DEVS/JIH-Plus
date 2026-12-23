@@ -553,8 +553,41 @@ input[type="number"] {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800;
   }
 
+  /* Pages fill the window; the cap only keeps rows readable on very wide monitors. */
   .ih-page-shell {
-    @apply max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-6;
+    @apply max-w-[1680px] mx-auto px-3 sm:px-5 py-3 sm:py-4;
+  }
+
+  /* Controls that sit on the navy page header (components/ihthisabi/PageHeader). */
+  .ih-band-btn {
+    @apply inline-flex h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white px-4 text-sm font-semibold text-[#02075D] transition-colors hover:bg-[#E8ECF5] disabled:cursor-not-allowed disabled:opacity-60 sm:h-9;
+  }
+
+  .ih-band-btn-quiet {
+    @apply bg-[#262E8C]/90 text-white hover:bg-[#363FA6];
+  }
+
+  .ih-band-tabs {
+    @apply flex gap-1.5 overflow-x-auto;
+    scrollbar-width: none;
+  }
+
+  .ih-band-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ih-band-tab {
+    @apply inline-flex min-h-[44px] shrink-0 grow items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#262E8C]/85 px-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#363FA6] sm:min-h-[36px] sm:grow-0 sm:gap-1.5 sm:px-4 sm:text-sm;
+  }
+
+  .ih-band-tab-active {
+    @apply bg-white text-[#02075D] hover:bg-white;
+  }
+
+  .ih-band-btn:focus-visible,
+  .ih-band-tab:focus-visible {
+    outline: 2px solid #F3D19C;
+    outline-offset: -3px;
   }
 
   .ih-page-header {
@@ -640,6 +673,28 @@ input[type="number"] {
      compact density reads as congested rather than efficient. */
   .ih-list-row-roomy {
     @apply gap-3 px-3.5 py-3.5 sm:px-4 sm:py-4;
+  }
+
+  /* Lists with only a handful of records: one flowing list on phones, cards that
+     share the full width from lg: up. */
+  .ih-list-grid {
+    @apply overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white;
+  }
+
+  .ih-list-grid > * + * {
+    border-top: 1px solid var(--color-hairline);
+  }
+
+  @media (min-width: 1024px) {
+    .ih-list-grid {
+      @apply grid gap-3 overflow-visible rounded-none border-0 bg-transparent;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    }
+
+    .ih-list-grid > *,
+    .ih-list-grid > * + * {
+      @apply rounded-2xl border border-[#e5e7eb] bg-white;
+    }
   }
 
   .ih-list-title {

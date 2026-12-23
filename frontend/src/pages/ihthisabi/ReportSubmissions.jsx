@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, Search, SlidersHorizontal, ChevronDown, MapPin, Users, MessageSquare,
+  Search, SlidersHorizontal, ChevronDown, MapPin, Users, MessageSquare,
   Send, ArrowUpDown, X as CloseIcon, Inbox, Download, Phone, CheckCircle2, Clock
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -214,23 +215,14 @@ const ReportSubmissions = ({ scope = 'admin' }) => {
   return (
     <div className="ih-screen bg-gray-50">
       <div className="ih-page-shell">
-        <button onClick={() => navigate(cfg.list)}
-          className="mb-2 inline-flex items-center gap-1.5 py-2 text-xs font-medium text-gray-500 transition-colors hover:text-gray-900 sm:text-sm">
-          <ArrowLeft className="w-4 h-4" /> Back to Reports
-        </button>
-
-        {/* Which report this is — the app bar only says "Report Management",
-            so the report title stays visible on phones too. */}
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="hidden text-[11px] font-semibold uppercase tracking-wider text-gray-400 lg:block">Report Submissions</p>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <h1 className="min-w-0 max-w-full text-base font-bold leading-snug text-gray-900 [overflow-wrap:anywhere] lg:text-2xl">
-                {report?.title || 'Report'}
-              </h1>
-              {report && report.isActive === false && <span className="ih-chip bg-gray-100 text-gray-500">Inactive</span>}
-            </div>
-            <p className="ih-page-subtitle">
+        {/* Submitted | Pending units: only for reports unit admins submit. */}
+        <PageHeader
+          title={report?.title || 'Report'}
+          onPhone="title"
+          back={{ label: 'Back to Reports', onClick: () => navigate(cfg.list) }}
+          subtitle={
+            <>
+              {report && report.isActive === false && 'Inactive report, '}
               {view === 'pending' && unitSummary
                 ? (ready && pendingUnits.length !== unitSummary.pending
                   ? `${pendingUnits.length} of ${unitSummary.pending} pending units match`
@@ -238,36 +230,27 @@ const ReportSubmissions = ({ scope = 'admin' }) => {
                 : (ready && pagination && pagination.total !== data.total
                   ? `${pagination.total} of ${data.total} submissions match`
                   : `${data?.total ?? 0} submitted`)}
-            </p>
-          </div>
-          <button onClick={handleExport} disabled={exporting || !ready || !pagination?.total}
-            className="btn-primary hidden shrink-0 gap-1.5 disabled:opacity-50 lg:inline-flex">
-            {exporting
-              ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-              : <Download className="w-4 h-4" />}
-            {exporting ? 'Exporting...' : 'Export CSV'}
-          </button>
-        </div>
-
-        {/* Submitted | Pending units — only for reports unit admins submit */}
-        {unitSummary && (
-          <div className="ih-pill-tabs mb-3" role="tablist" aria-label="Report submission views">
-            {[
-              { key: 'submitted', label: 'Submitted', count: data.total, icon: CheckCircle2 },
-              { key: 'pending', label: 'Pending units', count: unitSummary.pending, icon: Clock }
-            ].map((tab) => {
-              const Icon = tab.icon
-              return (
-                <button key={tab.key} type="button" role="tab" aria-selected={view === tab.key}
-                  onClick={() => setFilter({ view: tab.key === 'pending' ? 'pending' : '' })}
-                  className={`ih-pill-tab ${view === tab.key ? 'ih-pill-tab-active' : ''}`}>
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{tab.label} · {tab.count}</span>
-                </button>
-              )
-            })}
-          </div>
-        )}
+            </>
+          }
+          actions={
+            <button onClick={handleExport} disabled={exporting || !ready || !pagination?.total}
+              className="ih-band-btn hidden lg:inline-flex">
+              {exporting
+                ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#02075D] border-t-transparent" />
+                : <Download className="w-4 h-4" />}
+              {exporting ? 'Exporting...' : 'Export CSV'}
+            </button>
+          }
+          tabsLabel="Report submission views"
+          tabs={unitSummary && [
+            { key: 'submitted', label: 'Submitted', count: data.total, icon: CheckCircle2 },
+            { key: 'pending', label: 'Pending units', count: unitSummary.pending, icon: Clock }
+          ].map((tab) => ({
+            ...tab,
+            active: view === tab.key,
+            onSelect: () => setFilter({ view: tab.key === 'pending' ? 'pending' : '' }),
+          }))}
+        />
 
         {/* Search, sort and filters */}
         <div className="ih-surface mb-3 p-2.5 sm:p-3">
@@ -305,7 +288,7 @@ const ReportSubmissions = ({ scope = 'admin' }) => {
           </div>
 
           {/* Collapsed on mobile until toggled, always shown from sm: */}
-          <div className={`${filtersOpen ? 'grid' : 'hidden'} mt-2 grid-cols-2 gap-2 sm:!grid sm:grid-cols-3 lg:grid-cols-4`}>
+          <div className={`${filtersOpen ? 'grid' : 'hidden'} mt-2 grid-cols-2 gap-2 sm:!grid sm:grid-cols-3 lg:grid-cols-4 2xl:!flex 2xl:[&>*]:min-w-0 2xl:[&>*]:flex-1`}>
             {view === 'submitted' && (
               <div className="relative">
                 <ArrowUpDown className="ih-filter-icon" />

@@ -1,5 +1,6 @@
 import ResponsiveTable from "../../components/tables/ResponsiveTable.jsx";
 import React, { useState, useEffect, useRef } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../utils/ihthisabi/api'
 import ProfilePhotoBanner from '../../components/ihthisabi/ProfilePhotoBanner'
@@ -11,7 +12,6 @@ import {
   BarChart3,
   MessageSquare,
   Repeat,
-  MapPin,
   Search,
   ArrowUpDown,
   ArrowUpRight,
@@ -454,7 +454,7 @@ const DistrictAdminDashboard = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-4 sm:py-6">
+    <div className="ih-page-shell">
       <style>{`
         @media print {
           body * { visibility: hidden; }
@@ -464,40 +464,22 @@ const DistrictAdminDashboard = () => {
         }
       `}</style>
 
-      {/* Header — mobile app bar already shows "District Dashboard" + user, so the
-          h1 is desktop-only; the district name stays as a compact line (the app
-          bar doesn't show it). */}
-      <div className="mb-2 sm:mb-4">
-        <h1 className="ih-page-title hidden lg:block">District Admin Dashboard</h1>
-        <p className="ih-page-subtitle flex items-center gap-1">
-          <MapPin className="w-3 h-3 shrink-0 text-[#7B4FF2]" />
-          <span className="truncate">{district || 'Loading district…'}</span>
-        </p>
-      </div>
+      <PageHeader
+        title="District Admin Dashboard"
+        subtitle={district || 'Loading district…'}
+        tabsLabel="Dashboard sections"
+        tabs={TABS.map((tab) => ({
+          key: tab.key,
+          icon: tab.icon,
+          label: tab.shortLabel
+            ? <><span className="sm:hidden">{tab.shortLabel}</span><span className="hidden sm:inline">{tab.label}</span></>
+            : tab.label,
+          active: activeTab === tab.key,
+          onSelect: () => setActiveTab(tab.key),
+        }))}
+      />
 
       <ProfilePhotoBanner className="mb-3 print:hidden" />
-
-      {/* Tabs — one scrolling row of pills; short labels on phones. */}
-      <div className="ih-pill-tabs mb-3 print:hidden" role="tablist" aria-label="Dashboard sections">
-        {TABS.map((tab) => {
-          const Icon = tab.icon
-          const active = activeTab === tab.key
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveTab(tab.key)}
-              className={`ih-pill-tab ${active ? 'ih-pill-tab-active' : ''}`}
-            >
-              <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span className="sm:hidden">{tab.shortLabel || tab.label}</span>
-              <span className="hidden sm:inline">{tab.label}</span>
-            </button>
-          )
-        })}
-      </div>
 
       {/* Overview Tab */}
       {activeTab === 'overview' && (

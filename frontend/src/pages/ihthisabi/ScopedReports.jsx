@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useNavigate } from 'react-router-dom'
 import { FileText, ChevronRight, User, Users } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -66,11 +67,8 @@ const ScopedReports = ({ scope }) => {
 
   return (
     <div className="ih-screen bg-gray-50">
-      <div className="ih-page-shell max-w-3xl">
-        <div className="mb-2 hidden min-w-0 lg:mb-3 lg:block">
-          <h1 className="ih-page-title">{copy.title}</h1>
-          <p className="ih-page-subtitle">{copy.subtitle(user)}</p>
-        </div>
+      <div className="ih-page-shell">
+        <PageHeader title={copy.title} subtitle={copy.subtitle(user)} />
 
         {reports === null ? (
           <div className="flex items-center justify-center py-16">
@@ -83,7 +81,7 @@ const ScopedReports = ({ scope }) => {
             <p className="text-xs text-gray-500">{copy.empty}</p>
           </div>
         ) : (
-          <div className="ih-section-card ih-list overflow-hidden">
+          <div className="ih-list-grid">
             {reports.map((r) => (
               <div key={r._id} onClick={() => open(r._id)}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r._id) } }}

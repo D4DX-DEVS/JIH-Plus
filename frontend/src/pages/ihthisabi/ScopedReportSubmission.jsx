@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, MessageSquare } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { api } from '../../utils/ihthisabi/api'
 import DynamicFormRenderer from '../../components/reportRenderer/DynamicFormRenderer'
@@ -52,11 +53,29 @@ const ScopedReportSubmission = ({ scope }) => {
 
   return (
     <div className="ih-screen bg-gray-50">
-      <div className="ih-page-shell max-w-3xl">
-        <button onClick={goBack}
-          className="mb-2 inline-flex items-center gap-1.5 py-2 text-xs font-medium text-gray-500 transition-colors hover:text-gray-900 sm:text-sm">
-          <ArrowLeft className="w-4 h-4" /> Back
-        </button>
+      <div className="ih-page-shell">
+        <PageHeader
+          title={submission ? heading : 'Submission'}
+          onPhone="title"
+          back={{ label: 'Back', onClick: goBack }}
+          subtitle={submission && (
+            <>
+              <p className="[overflow-wrap:anywhere]">{submission.report?.title || 'Report'}</p>
+              <p className="[overflow-wrap:anywhere]">
+                {[
+                  submission.submittedRole === 'unitAdmin' && person.name,
+                  scopeLine,
+                  submission.submittedAt && new Date(submission.submittedAt).toLocaleString(),
+                ].filter(Boolean).join(', ')}
+              </p>
+            </>
+          )}
+          aside={submission && (
+            <span className="rounded-full bg-[#262E8C]/90 px-3 py-1.5 text-xs font-semibold">
+              {ROLE_LABEL[submission.submittedRole] || submission.submittedRole}
+            </span>
+          )}
+        />
 
         {loading ? (
           <div className="flex items-center justify-center py-16">
@@ -68,30 +87,6 @@ const ScopedReportSubmission = ({ scope }) => {
           </div>
         ) : (
           <>
-            <div className="ih-surface p-4 sm:p-6 mb-3">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400 [overflow-wrap:anywhere]">
-                {submission.report?.title || 'Report'}
-              </p>
-              <div className="flex items-start gap-3">
-                <span className="ih-avatar bg-primary/10 text-primary">
-                  {heading.charAt(0).toUpperCase()}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h1 className="text-sm font-bold text-gray-900 [overflow-wrap:anywhere] sm:text-base">{heading}</h1>
-                  {submission.submittedRole === 'unitAdmin' && person.name && (
-                    <p className="ih-list-meta mt-0.5">{person.name}</p>
-                  )}
-                  {scopeLine && <p className="ih-list-meta mt-0.5 [overflow-wrap:anywhere]">{scopeLine}</p>}
-                  <p className="ih-list-meta mt-0.5">
-                    {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString() : '-'}
-                  </p>
-                </div>
-                <span className="ih-chip bg-gray-100 text-gray-600">
-                  {ROLE_LABEL[submission.submittedRole] || submission.submittedRole}
-                </span>
-              </div>
-            </div>
-
             <div className="ih-surface mb-3">
               <div className="px-4 pt-4 sm:px-6 sm:pt-6">
                 <h2 className="text-sm font-semibold text-gray-900 sm:text-base">Answers</h2>

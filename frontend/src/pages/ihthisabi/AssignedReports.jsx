@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../../utils/ihthisabi/api'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import DynamicFormRenderer from '../../components/reportRenderer/DynamicFormRenderer'
 import ProfilePhotoBanner from '../../components/ihthisabi/ProfilePhotoBanner'
 import toast from 'react-hot-toast'
-import { FileText, ArrowLeft, Eye, Pencil, MessageSquare } from 'lucide-react'
+import { FileText, Eye, Pencil, MessageSquare } from 'lucide-react'
 
 const BASE = '/ihthisabi/dynamic-reports'
 
@@ -86,15 +87,6 @@ function Spinner() {
   )
 }
 
-function BackLink({ onClick, children }) {
-  return (
-    <button onClick={onClick}
-      className="-ml-2 mb-1 inline-flex items-center gap-1.5 px-2 py-2.5 text-xs font-medium text-gray-500 transition-colors hover:text-gray-900 sm:text-sm">
-      <ArrowLeft className="w-4 h-4" /> {children}
-    </button>
-  )
-}
-
 // ── List view ─────────────────────────────────────────────────────────────────
 
 function ReportsList() {
@@ -133,13 +125,8 @@ function ReportsList() {
 
   return (
     <div className="ih-screen bg-gray-50">
-      <div className="ih-page-shell max-w-3xl">
-        <div className="mb-2 hidden min-w-0 lg:mb-3 lg:block">
-          <h1 className="ih-page-title">My Reports</h1>
-          <p className="ih-page-subtitle">
-            {scope ? `${scope} — ` : ''}reports assigned to you by the admin
-          </p>
-        </div>
+      <div className="ih-page-shell">
+        <PageHeader title="My Reports" subtitle={`${scope ? `${scope}: ` : ''}reports assigned to you by the admin`} />
 
         {user?.role === 'mekhalaNazim' && <ProfilePhotoBanner className="mb-3" />}
 
@@ -150,7 +137,7 @@ function ReportsList() {
             <p className="text-xs text-gray-500">The admin will assign reports here when they are ready.</p>
           </div>
         ) : (
-          <div className="ih-section-card ih-list overflow-hidden">
+          <div className="ih-list-grid">
             {reports.map((r) => {
               const sub = subByReport.get(String(r._id))
               const status = sub ? sub.status : 'pending'
@@ -201,9 +188,9 @@ function ReportsList() {
         )}
 
         {mySubs.length > 0 && (
-          <div className="mt-5">
-            <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400">My Submissions</h2>
-            <div className="ih-section-card ih-list overflow-hidden">
+          <div className="mt-4">
+            <h2 className="mb-2 text-sm font-semibold text-gray-900">My submissions</h2>
+            <div className="ih-list-grid">
               {mySubs.map((s) => (
                 <div key={s._id} className="ih-list-row">
                   <div className="min-w-0 flex-1">
@@ -295,7 +282,7 @@ function ReportForm() {
   if (!report) {
     return (
       <div className="ih-screen bg-gray-50">
-        <div className="ih-page-shell max-w-3xl">
+        <div className="ih-page-shell">
           <div className="ih-surface px-4 py-12 text-center">
             <p className="text-sm text-gray-500">Report not found</p>
           </div>
@@ -309,19 +296,17 @@ function ReportForm() {
 
   return (
     <div className="ih-screen bg-gray-50">
-      <div className="ih-page-shell max-w-3xl">
-        <BackLink onClick={() => navigate(paths.list)}>Back to Reports</BackLink>
+      <div className="ih-page-shell">
+        <PageHeader
+          title={report.title}
+          subtitle={report.description}
+          onPhone="title"
+          back={{ label: 'Back to Reports', onClick: () => navigate(paths.list) }}
+          aside={submission && <StatusBadge status={submission.status} />}
+        />
 
-        <div className="ih-surface p-4 sm:p-6 mb-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h1 className="text-sm font-bold text-gray-900 sm:text-base">{report.title}</h1>
-              {report.description && <p className="ih-page-subtitle whitespace-normal">{report.description}</p>}
-            </div>
-            {submission && <StatusBadge status={submission.status} />}
-          </div>
-        </div>
-
+        {/* Fields stay at a comfortable width; the page around them does not. */}
+        <div className="mx-auto max-w-5xl">
         {pages.length === 0 ? (
           <div className="ih-surface px-4 py-8 text-center">
             <p className="text-sm text-gray-400">This report has no fields yet.</p>
@@ -338,6 +323,7 @@ function ReportForm() {
             />
           </div>
         )}
+        </div>
       </div>
     </div>
   )
@@ -371,7 +357,7 @@ function SubmissionView() {
   if (!submission) {
     return (
       <div className="ih-screen bg-gray-50">
-        <div className="ih-page-shell max-w-3xl">
+        <div className="ih-page-shell">
           <div className="ih-surface px-4 py-12 text-center">
             <p className="text-sm text-gray-500">Submission not found</p>
           </div>
@@ -387,28 +373,21 @@ function SubmissionView() {
 
   return (
     <div className="ih-screen bg-gray-50">
-      <div className="ih-page-shell max-w-3xl">
-        <BackLink onClick={() => navigate(paths.list)}>Back to Reports</BackLink>
-
-        <div className="ih-surface p-4 sm:p-6 mb-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h1 className="text-sm font-bold text-gray-900 sm:text-base">{report.title || 'Report'}</h1>
-              <p className="ih-list-meta mt-0.5">
-                {submission.submittedAt
-                  ? `Submitted ${new Date(submission.submittedAt).toLocaleString()}`
-                  : `Last saved ${new Date(submission.updatedAt).toLocaleString()}`}
-              </p>
-            </div>
-            <StatusBadge status={submission.status} />
-          </div>
-          {!locked && submission.status === 'submitted' && (
-            <button onClick={() => navigate(paths.form(reportIdOf(submission)))}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 sm:text-sm">
-              <Pencil className="w-3.5 h-3.5" /> Edit Submission
+      <div className="ih-page-shell">
+        <PageHeader
+          title={report.title || 'Report'}
+          subtitle={submission.submittedAt
+            ? `Submitted ${new Date(submission.submittedAt).toLocaleString()}`
+            : `Last saved ${new Date(submission.updatedAt).toLocaleString()}`}
+          onPhone="title"
+          back={{ label: 'Back to Reports', onClick: () => navigate(paths.list) }}
+          aside={<StatusBadge status={submission.status} />}
+          actions={!locked && submission.status === 'submitted' && (
+            <button onClick={() => navigate(paths.form(reportIdOf(submission)))} className="ih-band-btn">
+              <Pencil className="w-4 h-4" /> Edit Submission
             </button>
           )}
-        </div>
+        />
 
         {submission.reply?.message && (
           <div className="ih-surface border-l-4 border-primary p-4 sm:p-6 mb-3">

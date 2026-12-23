@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { api } from '../../utils/ihthisabi/api'
@@ -260,35 +261,21 @@ const UserDashboard = () => {
   return (
     <div className="ih-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
       <div className="ih-page-shell">
-        {/* Welcome Header with CTA */}
-        <div className="ih-page-header hidden lg:flex">
-          <div className="min-w-0 flex-1">
-            {/* App bar already greets the user on mobile — keep the big welcome for lg+ only */}
-            <h1 className="ih-page-title brand-font hidden truncate lg:block">
-              Welcome back, {user?.name || user?.username}
-            </h1>
-            <p className="ih-page-subtitle truncate">
-              {/* Unit already shows in the mobile app bar context line */}
-              <span className="hidden lg:inline">
-                {user?.unit && user.unit !== '-' ? `${user.unit} · ` : ''}
-              </span>
-              RUKN ID <span className="font-semibold text-gray-900">{user?.ruknId || 'N/A'}</span>
-            </p>
-          </div>
-          {/* Mobile relies on the contextual Submit Now CTA in the quarter status card */}
-          <button
-            onClick={() => navigate('/ihthisabi/submit')}
-            className="hidden shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#161F2F] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-md transition-all duration-200 hover:bg-[#1a2538] sm:px-5 sm:py-2 sm:text-sm lg:inline-flex"
-          >
-            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            Submit Form
-          </button>
-        </div>
+        <PageHeader
+          title={`Welcome back, ${user?.name || user?.username}`}
+          subtitle={`${user?.unit && user.unit !== '-' ? `${user.unit}, ` : ''}RUKN ID ${user?.ruknId || 'N/A'}`}
+          actions={
+            <button onClick={() => navigate('/ihthisabi/submit')} className="ih-band-btn">
+              <Plus className="w-4 h-4" />
+              Submit Form
+            </button>
+          }
+        />
 
-        <ProfilePhotoBanner className="mb-3 sm:mb-6" />
+        <ProfilePhotoBanner className="mb-3 lg:mb-4" />
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-4 mb-3 sm:mb-6">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-3 lg:gap-4 mb-3 lg:mb-4">
           {[
             { label: 'Total Submissions', short: 'Total', value: submissions.length, icon: <FileText className="h-4 w-4" />, tone: 'bg-blue-100 text-blue-600' },
             { label: 'Approved', short: 'Approved', value: submissions.filter(s => s.status === 'approved').length, icon: <CheckCircle2 className="h-4 w-4" />, tone: 'bg-green-100 text-green-600' },
@@ -314,12 +301,12 @@ const UserDashboard = () => {
 
         {/* Main Content Card */}
         <div className="ih-surface overflow-hidden">
-          <div className="border-b border-gray-200 bg-white px-3 py-3 sm:bg-[#161F2F] sm:px-6 sm:py-3">
+          <div className="border-b border-gray-200 px-3 py-3 sm:px-5">
             <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-              <h2 className="brand-font break-words text-base font-bold leading-snug text-gray-900 sm:text-lg sm:text-white">
+              <h2 className="brand-font break-words text-base font-bold leading-snug text-gray-900">
                 Quarterly Submissions Summary
               </h2>
-              <span className="max-w-full break-words text-sm leading-snug text-gray-600 sm:rounded-full sm:border sm:border-white/20 sm:bg-white/10 sm:px-2 sm:py-0.5 sm:text-xs sm:font-semibold sm:text-white">
+              <span className="max-w-full break-words text-sm leading-snug text-gray-600">
                 {getCurrentQuarterDisplay()}
               </span>
             </div>
@@ -446,7 +433,7 @@ const UserDashboard = () => {
                 </button>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="grid gap-3 xl:grid-cols-2">
                 {submissions.map((submission) => (
                   <div 
                     key={submission._id} 

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { api } from '../../utils/ihthisabi/api'
 import { useLocation as useHierarchyLocation } from '../../hooks/useLocation'
 import ConfirmationModal from './ConfirmationModal'
+import PageHeader from './PageHeader'
 import Pagination from './Pagination'
 import MemberFormModal, { LocationSelects } from './MemberFormModal'
 import { MemberCategoryBadge } from './MemberCategoryControl'
@@ -21,7 +22,6 @@ import {
   CheckCircle,
   MapPin,
   SlidersHorizontal,
-  ChevronDown,
   Plus
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -476,7 +476,7 @@ const UserManagementDynamic = () => {
   const curFetch = view === 'members' ? fetchUsers  : fetchUAs
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 lg:space-y-4">
       {view === 'members' && (
         <button onClick={() => { setEditingUser(null); setShowUserForm(true) }} title="Add Member" aria-label="Add Member" className="ih-fab">
           <Plus className="h-5 w-5" />
@@ -487,66 +487,49 @@ const UserManagementDynamic = () => {
           <Plus className="h-5 w-5" />
         </button>
       )}
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        {/* Hidden on mobile — the app bar already names this screen there. */}
-        <div className="hidden lg:block">
-          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-indigo-600" />
-            User Management
-          </h2>
-          <p className="text-sm text-gray-500">Super admin — full control over members &amp; unit admins</p>
-        </div>
-
-        {/* Actions — one height, one shape; labels shorten on phones so the row
-            never wraps, even in the three-button unit-admin view. */}
-        <div className="flex w-full items-center gap-2 lg:w-auto">
-          <button
-            onClick={() => { setView(view === 'members' ? 'unitadmins' : 'members'); resetFilters(); setFiltersOpen(false) }}
-            className={`inline-flex h-[44px] min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-3 text-[11px] font-medium transition-colors sm:h-9 sm:flex-none sm:px-4 sm:text-sm ${
-              view === 'unitadmins' ? 'bg-primary text-white shadow-sm' : 'text-gray-600 hover:text-gray-900'
-            }`}
-            style={view === 'unitadmins' ? undefined : { backgroundColor: 'rgba(16,24,40,0.04)' }}
-          >
-            <Settings className="h-4 w-4 shrink-0" />
-            <span className="truncate">{view === 'members' ? 'Unit Admins' : 'Members'}</span>
-          </button>
-
+      <PageHeader
+        title="User Management"
+        subtitle="Full control over members and unit admins"
+        onPhone="actions"
+        tabsLabel="Account type"
+        tabs={[
+          { key: 'members', label: 'Members', icon: Users },
+          { key: 'unitadmins', label: 'Unit Admins', icon: Settings },
+        ].map(t => ({
+          ...t,
+          active: view === t.key,
+          onSelect: () => { if (view !== t.key) { setView(t.key); resetFilters(); setFiltersOpen(false) } },
+        }))}
+        actions={<>
           <button
             onClick={() => setFiltersOpen(o => !o)}
-            title="Search and filter"
             aria-expanded={filtersOpen}
-            className={`inline-flex h-[44px] shrink-0 items-center gap-1 rounded-full px-3 text-[11px] font-medium transition-colors sm:hidden ${
-              activeFilterCount > 0 ? 'bg-primary/10 text-primary' : 'text-gray-500'
-            }`}
-            style={activeFilterCount > 0 ? undefined : { backgroundColor: 'rgba(16,24,40,0.04)' }}
+            className="ih-band-btn ih-band-btn-quiet sm:hidden"
           >
             <SlidersHorizontal className="h-4 w-4" />
-            {activeFilterCount > 0 && <span>{activeFilterCount}</span>}
-            <ChevronDown className={`h-3 w-3 transition-transform duration-300 ${filtersOpen ? 'rotate-180' : ''}`} />
+            Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
           </button>
-
           {view === 'members' && (
-            <button onClick={() => { setEditingUser(null); setShowUserForm(true) }} className="btn-primary hidden shrink-0 gap-1 px-3 text-[11px] sm:inline-flex sm:h-9 sm:px-4 sm:text-sm">
+            <button onClick={() => { setEditingUser(null); setShowUserForm(true) }} className="ih-band-btn hidden sm:inline-flex">
               <UserPlus className="h-4 w-4" />
               <span>Add Member</span>
             </button>
           )}
           {view === 'unitadmins' && (
             <>
-              <button onClick={() => { setEditingUA(null); setShowUAForm(true) }} className="btn-primary hidden shrink-0 gap-1 px-3 text-[11px] sm:inline-flex sm:h-9 sm:px-4 sm:text-sm">
+              <button onClick={() => { setEditingUA(null); setShowUAForm(true) }} className="ih-band-btn hidden sm:inline-flex">
                 <UserPlus className="h-4 w-4" />
                 <span>Add Unit Admin</span>
               </button>
-              <button onClick={() => setShowAssign(true)} className="btn-primary h-[44px] shrink-0 gap-1 bg-indigo-600 px-3 text-[11px] hover:bg-indigo-700 sm:h-9 sm:px-4 sm:text-sm">
+              <button onClick={() => setShowAssign(true)} className="ih-band-btn ih-band-btn-quiet">
                 <ShieldCheck className="h-4 w-4" />
                 <span className="sm:hidden">Assign</span>
                 <span className="hidden sm:inline">Assign from Member</span>
               </button>
             </>
           )}
-        </div>
-      </div>
+        </>}
+      />
 
       {/* Stats — three compact tiles on a single row at every width. */}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">

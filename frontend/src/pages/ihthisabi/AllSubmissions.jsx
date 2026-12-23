@@ -1,5 +1,6 @@
 import ResponsiveTable from "../../components/tables/ResponsiveTable.jsx";
 import React, { useState, useEffect } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { useError } from '../../contexts/ErrorContext'
@@ -674,26 +675,22 @@ const AllSubmissions = () => {
   return (
     <div className="ih-screen bg-gray-50">
       <div className="ih-page-shell">
-        {/* Header — desktop only. On mobile the app bar already names the page and
-            Export moves into the search row, so no row is spent on a title. */}
-        <div className="mb-2 hidden items-center justify-between gap-2 lg:flex">
-          <h1 className="ih-page-title">All Submissions</h1>
-          {!showAlternativeSubmissions && !showAbroadSubmissions && !showNonSubmitted && (
-            <button onClick={handleExport} disabled={exporting} className="btn-primary shrink-0 gap-1.5">
+        {/* On phones the band keeps only the views; Export sits in the search row. */}
+        <PageHeader
+          title="All Submissions"
+          subtitle="Quarterly forms sent in by members"
+          tabsLabel="Submission views"
+          actions={!showAlternativeSubmissions && !showAbroadSubmissions && !showNonSubmitted && (
+            <button onClick={handleExport} disabled={exporting} className="ih-band-btn hidden lg:inline-flex">
               {exporting ? (
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#02075D] border-t-transparent" />
               ) : (
                 <Download className="w-4 h-4" />
               )}
               {exporting ? 'Exporting...' : 'Export'}
             </button>
           )}
-        </div>
-
-        {/* View switcher — one scrolling row of pills (the segmented control
-            folded into a 2x2 grid on phones). */}
-        <div className="ih-pill-tabs mb-3" role="tablist" aria-label="Submission views">
-          {[
+          tabs={[
             { key: 'regular', label: 'Regular', icon: BarChart3,
               active: !showAlternativeSubmissions && !showAbroadSubmissions && !showNonSubmitted,
               select: () => { setShowAlternativeSubmissions(false); setShowAbroadSubmissions(false); setShowNonSubmitted(false) } },
@@ -703,23 +700,8 @@ const AllSubmissions = () => {
               select: () => { setShowAbroadSubmissions(true); setShowAlternativeSubmissions(false); setShowNonSubmitted(false) } },
             { key: 'pending', label: 'Pending', icon: UserX, active: showNonSubmitted,
               select: () => { setShowNonSubmitted(true); setShowAlternativeSubmissions(false); setShowAbroadSubmissions(false) } },
-          ].map(tab => {
-            const Icon = tab.icon
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={tab.active}
-                onClick={tab.select}
-                className={`ih-pill-tab ${tab.active ? 'ih-pill-tab-active' : ''}`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{tab.label}</span>
-              </button>
-            )
-          })}
-        </div>
+          ].map(({ select, ...tab }) => ({ ...tab, onSelect: select }))}
+        />
 
         {/* Filters — only shown in regular submissions mode (not non-submitted) */}
         {!showAlternativeSubmissions && !showAbroadSubmissions && !showNonSubmitted && (

@@ -4,6 +4,7 @@ import { api } from '../../utils/ihthisabi/api'
 import { Plus, Pencil, Trash2, Check, X, Globe, MapPin, Building2, Users } from 'lucide-react'
 import toast from 'react-hot-toast'
 import ConfirmationModal from './ConfirmationModal'
+import PageHeader from './PageHeader'
 import Pagination from './Pagination'
 
 // ── Shared helpers ────────────────────────────────────────────────────────────
@@ -945,33 +946,19 @@ const AbroadCountryManagement = () => {
   const [activeTab, setActiveTab] = useState('countries')
 
   return (
-    <div className="space-y-6">
-      <div className="hidden lg:block">
-        <h2 className="text-xl font-bold text-gray-900">Abroad Countries</h2>
-        <p className="text-sm text-gray-500 mt-1">Manage the Country → Area → Unit hierarchy for abroad members</p>
-      </div>
-      {/* One scrolling row of pills: the old segmented control folded into a
-          2x2 grid on phones, which read as four cards rather than a switcher. */}
-      <div className="ih-pill-tabs" role="tablist" aria-label="Abroad hierarchy">
-        {TABS.map(tab => {
-          const Icon = tab.icon
-          const active = activeTab === tab.id
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveTab(tab.id)}
-              className={`ih-pill-tab ${active ? 'ih-pill-tab-active' : ''}`}
-            >
-              <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span className="sm:hidden">{tab.short || tab.label}</span>
-              <span className="hidden sm:inline">{tab.label}</span>
-            </button>
-          )
-        })}
-      </div>
+    <div>
+      <PageHeader
+        title="Abroad Countries"
+        subtitle="Countries, their areas and units, and who runs each unit"
+        tabsLabel="Abroad hierarchy"
+        tabs={TABS.map(tab => ({
+          key: tab.id,
+          icon: tab.icon,
+          label: tab.short ? <><span className="sm:hidden">{tab.short}</span><span className="hidden sm:inline">{tab.label}</span></> : tab.label,
+          active: activeTab === tab.id,
+          onSelect: () => setActiveTab(tab.id),
+        }))}
+      />
       {activeTab === 'countries' && <CountriesTab />}
       {activeTab === 'areas' && <AreasTab />}
       {activeTab === 'units' && <UnitsTab />}

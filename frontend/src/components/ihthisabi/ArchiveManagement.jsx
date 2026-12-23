@@ -4,6 +4,7 @@ import { api } from '../../utils/ihthisabi/api'
 import { Archive, Trash2, Plus, Calendar } from 'lucide-react'
 import toast from 'react-hot-toast'
 import ConfirmationModal from './ConfirmationModal'
+import PageHeader from './PageHeader'
 import Pagination from './Pagination'
 
 const QUARTER_NAMES = {
@@ -91,26 +92,20 @@ const ArchiveManagement = () => {
       >
         <Plus className="h-5 w-5" />
       </button>
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="hidden lg:block">
-          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <Archive className="w-5 h-5 text-[#002349]" />
-            Archive Quarters
-          </h2>
-          <p className="text-sm text-gray-500 mt-1">
-            Archived quarters are hidden from unit admins and members. Data is preserved.
-          </p>
-        </div>
-        <button
-          onClick={() => { setShowForm(true); setFormData({ quarter: '', year: currentYear }) }}
-          className="btn-primary hidden items-center gap-2 ml-auto sm:inline-flex"
-          disabled={showForm}
-        >
-          <Plus className="w-4 h-4" />
-          Archive Quarter
-        </button>
-      </div>
+      <PageHeader
+        title="Archive Quarters"
+        subtitle="Archived quarters are hidden from unit admins and members. Data is preserved."
+        actions={
+          <button
+            onClick={() => { setShowForm(true); setFormData({ quarter: '', year: currentYear }) }}
+            className="ih-band-btn"
+            disabled={showForm}
+          >
+            <Plus className="w-4 h-4" />
+            Archive Quarter
+          </button>
+        }
+      />
 
       {/* Add Form */}
       {showForm && (

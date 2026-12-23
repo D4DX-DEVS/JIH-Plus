@@ -7,7 +7,7 @@ import MemberCategoryControl, { MemberCategoryBadge } from './MemberCategoryCont
 import RuknPhoto from './RuknPhoto'
 import { useRuknPhotos } from '../../hooks/useRuknPhotos'
 
-const UserProfileModal = ({ userId, isOpen, onClose }) => {
+const UserProfileModal = ({ userId, isOpen, onClose, onUpdated }) => {
   const navigate = useNavigate()
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -17,6 +17,10 @@ const UserProfileModal = ({ userId, isOpen, onClose }) => {
   const [abroadCountries, setAbroadCountries] = useState([])
   const [isAbroadEdit, setIsAbroadEdit] = useState(false)
   const [abroadCountryEdit, setAbroadCountryEdit] = useState('')
+  const [abroadAreaEdit, setAbroadAreaEdit] = useState('')
+  const [abroadUnitEdit, setAbroadUnitEdit] = useState('')
+  const [abroadAreas, setAbroadAreas] = useState([])
+  const [abroadUnits, setAbroadUnits] = useState([])
   const [abroadSaving, setAbroadSaving] = useState(false)
 
   // Report category (Aged / Patient) edit state
@@ -33,6 +37,35 @@ const UserProfileModal = ({ userId, isOpen, onClose }) => {
     }
   }, [isOpen, userId])
 
+  // Areas of the chosen country, units of the chosen area
+  useEffect(() => {
+    setAbroadAreas([])
+    if (!isOpen || !abroadCountryEdit) return
+    let live = true
+    api.get('/ihthisabi/admin/abroad-areas', { params: { country: abroadCountryEdit } })
+      .then(res => { if (live) setAbroadAreas(res.data.data?.areas || []) })
+      .catch(() => {})
+    return () => { live = false }
+  }, [isOpen, abroadCountryEdit])
+
+  useEffect(() => {
+    setAbroadUnits([])
+    if (!isOpen || !abroadAreaEdit) return
+    let live = true
+    api.get('/ihthisabi/admin/abroad-units', { params: { area: abroadAreaEdit } })
+      .then(res => { if (live) setAbroadUnits(res.data.data?.units || []) })
+      .catch(() => {})
+    return () => { live = false }
+  }, [isOpen, abroadAreaEdit])
+
+  const idOf = (ref) => ref?._id || ref || ''
+  const loadAbroadEdit = (userData) => {
+    setIsAbroadEdit(userData.isAbroad || false)
+    setAbroadCountryEdit(idOf(userData.abroadCountry))
+    setAbroadAreaEdit(idOf(userData.abroadArea))
+    setAbroadUnitEdit(idOf(userData.abroadUnit))
+  }
+
   const fetchAbroadCountries = async () => {
     try {
       const res = await api.get('/ihthisabi/admin/abroad-countries')
@@ -48,8 +81,7 @@ const UserProfileModal = ({ userId, isOpen, onClose }) => {
       const response = await api.get(`/ihthisabi/admin/users/${userId}`)
       const userData = response.data.data.user
       setUser(userData)
-      setIsAbroadEdit(userData.isAbroad || false)
-      setAbroadCountryEdit(userData.abroadCountry?._id || userData.abroadCountry || '')
+      loadAbroadEdit(userData)
       setCategoryEdit(userData.memberCategory || null)
       
       // Fetch submissions for all users (not just rukn — role check is at render time)
@@ -68,14 +100,16 @@ const UserProfileModal = ({ userId, isOpen, onClose }) => {
     try {
       const payload = {
         isAbroad: isAbroadEdit,
-        abroadCountry: isAbroadEdit ? (abroadCountryEdit || null) : null
+        abroadCountry: isAbroadEdit ? (abroadCountryEdit || null) : null,
+        abroadArea: isAbroadEdit ? (abroadAreaEdit || null) : null,
+        abroadUnit: isAbroadEdit ? (abroadUnitEdit || null) : null
       }
       const res = await api.put(`/ihthisabi/admin/users/${userId}`, payload)
       const updatedUser = res.data.data.user
       setUser(updatedUser)
-      setIsAbroadEdit(updatedUser.isAbroad || false)
-      setAbroadCountryEdit(updatedUser.abroadCountry?._id || updatedUser.abroadCountry || '')
+      loadAbroadEdit(updatedUser)
       toast.success('Abroad status updated successfully')
+      onUpdated?.()
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update abroad status')
     } finally {
@@ -91,6 +125,7 @@ const UserProfileModal = ({ userId, isOpen, onClose }) => {
       setUser(updatedUser)
       setCategoryEdit(updatedUser.memberCategory || null)
       toast.success('Report category updated')
+      onUpdated?.()
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update report category')
     } finally {
@@ -307,7 +342,11 @@ const UserProfileModal = ({ userId, isOpen, onClose }) => {
                         type="button"
                         onClick={() => {
                           setIsAbroadEdit(prev => !prev)
-                          if (isAbroadEdit) setAbroadCountryEdit('')
+                          if (isAbroadEdit) {
+                            setAbroadCountryEdit('')
+                            setAbroadAreaEdit('')
+                            setAbroadUnitEdit('')
+                          }
                         }}
                         className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                           isAbroadEdit ? 'bg-blue-600' : 'bg-gray-300'
@@ -331,7 +370,11 @@ const UserProfileModal = ({ userId, isOpen, onClose }) => {
                         </label>
                         <select
                           value={abroadCountryEdit}
-                          onChange={e => setAbroadCountryEdit(e.target.value)}
+                          onChange={e => {
+                            setAbroadCountryEdit(e.target.value)
+                            setAbroadAreaEdit('')
+                            setAbroadUnitEdit('')
+                          }}
                           className="form-select w-full"
                         >
                           <option value="">Select a country...</option>
@@ -344,14 +387,47 @@ const UserProfileModal = ({ userId, isOpen, onClose }) => {
                             No countries available. Please add countries in the "Abroad Countries" tab first.
                           </p>
                         )}
+                        {abroadCountryEdit && (
+                          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label className="block text-sm font-semibold text-gray-700 mb-2">Area</label>
+                              <select
+                                value={abroadAreaEdit}
+                                onChange={e => { setAbroadAreaEdit(e.target.value); setAbroadUnitEdit('') }}
+                                className="form-select w-full"
+                              >
+                                <option value="">No area</option>
+                                {abroadAreas.map(a => <option key={a._id} value={a._id}>{a.title}</option>)}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-sm font-semibold text-gray-700 mb-2">Unit</label>
+                              <select
+                                value={abroadUnitEdit}
+                                onChange={e => setAbroadUnitEdit(e.target.value)}
+                                disabled={!abroadAreaEdit}
+                                className="form-select w-full disabled:bg-gray-100"
+                              >
+                                <option value="">No unit</option>
+                                {abroadUnits.map(u => <option key={u._id} value={u._id}>{u.title}</option>)}
+                              </select>
+                            </div>
+                          </div>
+                        )}
                       </div>
+                    )}
+
+                    {user.isAbroad && !isAbroadEdit && (
+                      <p className="text-xs text-amber-700">
+                        To bring this member back from abroad, close this and use Transfer to choose their Kerala district, area and unit.
+                      </p>
                     )}
 
                     {/* Save button */}
                     <div className="flex justify-end">
                       <button
                         onClick={handleSaveAbroad}
-                        disabled={abroadSaving || (isAbroadEdit && !abroadCountryEdit)}
+                        disabled={abroadSaving || (isAbroadEdit && !abroadCountryEdit) || (user.isAbroad && !isAbroadEdit)}
                         className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-700 disabled:opacity-100 transition-colors"
                       >
                         <Save className="w-4 h-4" />

@@ -1,4 +1,5 @@
 import React from 'react'
+import PageHeader from './PageHeader'
 import { useNavigate } from 'react-router-dom'
 import { 
   Calendar, 
@@ -325,15 +326,11 @@ const QuarterlySelection = ({ submissions = [], alternativeSubmissions = [], onQ
   const quarters = generateQuarters()
 
   return (
-    <div className="max-w-4xl mx-auto px-3 py-3 sm:px-4 sm:py-8">
-      <div className="hidden lg:block mb-3 text-center sm:mb-6">
-        <h1 className="text-base font-bold text-gray-900 sm:text-2xl">
-          {title || 'Quarterly Report Submission'}
-        </h1>
-        <p className="mt-0.5 text-xs text-gray-500 sm:text-sm">
-          {subtitle || 'Select a quarter to submit or view your report'}
-        </p>
-      </div>
+    <div className="ih-page-shell">
+      <PageHeader
+        title={title || 'Quarterly Report Submission'}
+        subtitle={subtitle || 'Select a quarter to submit or view your report'}
+      />
 
       <div className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
         {quarters.map(({ quarter, year }) => {
@@ -471,9 +468,9 @@ const QuarterlySelection = ({ submissions = [], alternativeSubmissions = [], onQ
       </div>
 
       {/* Legend */}
-      <div className="mt-3 rounded-lg bg-gray-50 p-2.5 sm:mt-6 sm:p-5">
+      <div className="ih-surface mt-3 p-3 sm:p-5 lg:mt-4">
         <h3 className="mb-1.5 text-xs font-semibold text-gray-900 sm:text-base">Status Legend</h3>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1 lg:grid-cols-3">
           {[
             ['bg-green-500', 'Submitted', 'View your regular report'],
             ['bg-purple-500', 'Alternative Submitted', 'View your alternative submission'],
