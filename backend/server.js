@@ -53,6 +53,7 @@ const ihthisabiApplicationFormRoutes = require('./routes/ihthisabi/applicationFo
 const ihthisabiMasterDataRoutes = require('./routes/ihthisabi/masterData');
 const ihthisabiProfilePhotoRoutes = require('./routes/ihthisabi/profilePhoto');
 const ihthisabiMekhalaNazimRoutes = require('./routes/ihthisabi/mekhalaNazim');
+const ihthisabiRuknMeetRoutes = require('./routes/ihthisabi/ruknMeet');
 
 // Import MEMBERS APPLICATION routes (Rukn / Karkun)
 const membersAuthRoutes = require('./routes/members/auth');
@@ -106,6 +107,13 @@ ihthisabiConnection.on('connected', async () => {
     await require('./models/ihthisabi/ProfilePhoto').createIndexes();
   } catch (indexErr) {
     console.error('Error building IHTHISABI ProfilePhoto indexes:', indexErr);
+  }
+
+  // Same for the one-pass-per-member and one-member-per-QR indexes.
+  try {
+    await require('./models/ihthisabi/RuknMeetPass').createIndexes();
+  } catch (indexErr) {
+    console.error('Error building IHTHISABI RuknMeetPass indexes:', indexErr);
   }
 });
 
@@ -184,6 +192,7 @@ app.use('/api/ihthisabi/dynamic-reports', ihthisabiDynamicReportRoutes);
 app.use('/api/ihthisabi/application-forms', ihthisabiApplicationFormRoutes);
 app.use('/api/ihthisabi/admin/master-data', ihthisabiMasterDataRoutes);
 app.use('/api/ihthisabi/profile-photo', ihthisabiProfilePhotoRoutes);
+app.use('/api/ihthisabi/rukn-meet', ihthisabiRuknMeetRoutes);
 app.use('/api/location', ihthisabiLocationRoutes);
 app.use('/api/unitadmin', ihthisabiUnitAdminRoutes);
 app.use('/api/districtadmin', ihthisabiDistrictAdminRoutes);
