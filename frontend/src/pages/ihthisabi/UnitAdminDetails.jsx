@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../../utils/ihthisabi/api'
 import toast from 'react-hot-toast'
 import {
-  ArrowLeft,
   Users,
   CheckCircle2,
   Clock,
-  MapPin,
   Search,
   Phone,
   Loader2,
@@ -142,51 +141,42 @@ const UnitAdminDetails = () => {
   const items = data?.items || []
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-4 sm:py-6">
-      {/* Header */}
-      <div className="flex items-start gap-2 mb-3 sm:mb-4">
-        <button
-          onClick={() => navigate('/ihthisabi/unitadmin')}
-          className="mt-0.5 inline-flex h-[44px] w-[44px] items-center justify-center lg:h-8 lg:w-8 rounded-lg border border-gray-200 text-gray-500 hover:text-gray-900 hover:bg-gray-50 shrink-0"
-          aria-label="Back to dashboard"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
-        <div className="min-w-0">
-          {/* The mobile app bar already names this screen ("Unit Details"), so the big title is desktop-only. */}
-          <h1 className="ih-page-title truncate hidden lg:block">Unit Members &amp; Submissions</h1>
-          <p className="ih-page-subtitle flex items-center gap-1">
-            <MapPin className="w-3 h-3 shrink-0 text-[#7B4FF2]" />
-            <span className="truncate">
-              {data?.unit || '…'}{period ? ` · ${getQuarterName(period.quarter)} ${period.year}` : ''}
-            </span>
-          </p>
-        </div>
-      </div>
-
-      {/* Period filter */}
-      <div className="flex gap-2 mb-3">
-        <select
-          value={period?.quarter || ''}
-          onChange={(e) => changePeriod(Number(e.target.value), period?.year)}
-          disabled={initialLoading}
-          className="flex-1 sm:flex-none px-2 py-2.5 lg:py-1.5 border border-gray-200 rounded-lg text-xs bg-white focus:ring-2 focus:ring-[#7B4FF2] focus:border-[#7B4FF2]"
-        >
-          {getAvailableQuarters().map((q) => (
-            <option key={q} value={q}>{getQuarterName(q)}</option>
-          ))}
-        </select>
-        <select
-          value={period?.year || ''}
-          onChange={(e) => changePeriod(period?.quarter, Number(e.target.value))}
-          disabled={initialLoading}
-          className="flex-1 sm:flex-none px-2 py-2.5 lg:py-1.5 border border-gray-200 rounded-lg text-xs bg-white focus:ring-2 focus:ring-[#7B4FF2] focus:border-[#7B4FF2]"
-        >
-          {Array.from({ length: 4 }, (_, i) => new Date().getFullYear() - i).map((y) => (
-            <option key={y} value={y}>{y}</option>
-          ))}
-        </select>
-      </div>
+    <div className="ih-page-shell">
+      <PageHeader
+        title="Unit Members & Submissions"
+        subtitle={data?.unit || '…'}
+        onPhone="all"
+        back={{ label: 'Back to dashboard', onClick: () => navigate('/ihthisabi/unitadmin') }}
+        actions={<>
+          <select
+            value={period?.quarter || ''}
+            onChange={(e) => changePeriod(Number(e.target.value), period?.year)}
+            disabled={initialLoading}
+            className="min-h-[44px] rounded-full border-0 bg-white px-3 text-sm font-semibold text-[#02075D] sm:min-h-[36px]"
+          >
+            {getAvailableQuarters().map((q) => (
+              <option key={q} value={q}>{getQuarterName(q)}</option>
+            ))}
+          </select>
+          <select
+            value={period?.year || ''}
+            onChange={(e) => changePeriod(period?.quarter, Number(e.target.value))}
+            disabled={initialLoading}
+            className="min-h-[44px] rounded-full border-0 bg-white px-3 text-sm font-semibold text-[#02075D] sm:min-h-[36px]"
+          >
+            {Array.from({ length: 4 }, (_, i) => new Date().getFullYear() - i).map((y) => (
+              <option key={y} value={y}>{y}</option>
+            ))}
+          </select>
+        </>}
+        tabsLabel="Sections"
+        tabs={data && SECTIONS.map((s) => ({
+          ...s,
+          count: sectionCounts[s.key],
+          active: section === s.key,
+          onSelect: () => changeSection(s.key),
+        }))}
+      />
 
       {initialLoading ? (
         <div className="flex items-center justify-center py-16">
@@ -197,7 +187,7 @@ const UnitAdminDetails = () => {
       ) : (
         <>
           {/* Stat cards */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-4">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:gap-4 mb-3 lg:mb-4">
             {[
               { label: 'Members', value: data.totalMembers, icon: Users, color: 'text-[#7B4FF2]', bg: 'bg-[#7B4FF2]/10' },
               { label: 'Submitted', value: data.submittedCount, icon: CheckCircle2, color: 'text-emerald-600', bg: 'bg-emerald-50' },
@@ -209,33 +199,12 @@ const UnitAdminDetails = () => {
                     <p className="ih-stat-label truncate">{card.label}</p>
                     <p className="ih-stat-value mt-1">{card.value}</p>
                   </div>
-                  <div className={`ih-stat-icon ${card.bg}`}>
+                  <div className={`ih-stat-icon max-sm:hidden ${card.bg}`}>
                     <card.icon className={`w-4 h-4 ${card.color}`} />
                   </div>
                 </div>
               </div>
             ))}
-          </div>
-
-          {/* Section tabs */}
-          <div className="ih-pill-tabs mb-3" role="tablist" aria-label="Sections">
-            {SECTIONS.map((s) => {
-              const Icon = s.icon
-              return (
-                <button
-                  key={s.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={section === s.key}
-                  onClick={() => changeSection(s.key)}
-                  className={`ih-pill-tab ${section === s.key ? 'ih-pill-tab-active' : ''}`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{s.label}</span>
-                  <span className={`text-[10px] font-semibold ${section === s.key ? 'text-white/80' : 'text-gray-400'}`}>{sectionCounts[s.key]}</span>
-                </button>
-              )
-            })}
           </div>
 
           {/* Search */}
@@ -262,7 +231,7 @@ const UnitAdminDetails = () => {
                 {debouncedSearch ? 'No members match your search' : 'No members in this section'}
               </p>
             ) : (
-              <div className="divide-y divide-gray-50">
+              <div className="divide-y divide-gray-100 xl:grid xl:grid-cols-2 xl:divide-y-0 xl:[&>*]:border-b xl:[&>*]:border-gray-100 xl:[&>*:nth-child(odd)]:border-r">
                 {items.map((member) => {
                   const submission = member.submission
                   return (

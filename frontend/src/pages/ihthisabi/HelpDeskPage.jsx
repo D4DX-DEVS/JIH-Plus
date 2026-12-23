@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { api } from '../../utils/ihthisabi/api'
-import HelpDeskContactList, { HelpDeskBadge } from '../../components/helpdesk/HelpDeskContactList'
+import PageHeader from '../../components/ihthisabi/PageHeader'
+import HelpDeskContactList from '../../components/helpdesk/HelpDeskContactList'
 import { IHTHISABI_HELP_DESK_CONTACTS } from '../../data/helpDeskContacts'
 
 const HelpDeskPage = () => {
@@ -55,36 +56,32 @@ const HelpDeskPage = () => {
   }, [unitAdminSupport, user?.role])
 
   return (
-    <div className="mx-auto w-full max-w-md px-3 py-3 sm:px-6 sm:py-6">
-      {/* Same sheet as the landing page help desk — the app bar already names
-          the screen on phones, so the badge is the only heading. */}
-      <div className="rounded-3xl border border-white/80 bg-[#fbfcff] p-4 shadow-sm sm:p-6">
-        <div className="flex items-center justify-between gap-4">
-          <HelpDeskBadge />
-        </div>
+    <div className="ih-page-shell">
+      <PageHeader title="Help Desk" subtitle="Call or message the people who look after Ihthisabi" />
 
+      <div className="space-y-3 lg:space-y-4">
         {user?.role === 'rukn' && loading && (
-          <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#f6f7fc] px-3 py-2.5 text-xs text-[#8992ac]">
+          <div className="flex items-center gap-2 rounded-xl bg-[#f6f7fc] px-3 py-2.5 text-xs text-[#8992ac]">
             <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7548e8]" />
             <span>Loading your unit admin contact…</span>
           </div>
         )}
 
         {user?.role === 'rukn' && error && (
-          <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+          <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         {user?.role === 'rukn' && !loading && !error && !unitAdminSupport?.contactNo && (
-          <div className="mt-4 flex items-start gap-2 rounded-xl bg-[#f6f7fc] px-3 py-2.5 text-xs text-[#59677f]">
+          <div className="flex items-start gap-2 rounded-xl bg-[#f6f7fc] px-3 py-2.5 text-xs text-[#59677f]">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8992ac]" />
             <span>Your unit admin contact is not in the system yet. Use the Ihthisabi help desk contacts below.</span>
           </div>
         )}
 
-        <HelpDeskContactList contacts={contacts} className="mt-4" />
+        <HelpDeskContactList contacts={contacts} className="lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0 xl:grid-cols-3" />
       </div>
     </div>
   )

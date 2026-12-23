@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { api } from '../../utils/ihthisabi/api'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import Pagination from '../../components/ihthisabi/Pagination'
@@ -161,22 +162,17 @@ const MekhalaNazimManagement = () => {
 
   return (
     <div className="ih-screen bg-gray-50">
-      <div className="ih-page-shell max-w-5xl">
-        {/* Header row starts at sm: — on phones the app bar names the page and the
-            add action lives in the floating button below. */}
-        <div className="mb-2 hidden items-center justify-between gap-2 sm:mb-3 sm:flex">
-          <div className="hidden min-w-0 lg:block">
-            <h1 className="ih-page-title">Mekhala Nazim</h1>
-            <p className="ih-page-subtitle">One nazim per mekhala, promoted from an existing member</p>
-          </div>
-          {isSuperAdmin && (
-            <button onClick={() => openForm(null)}
-              className="ml-auto inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#161F2F] px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#1a2538]">
+      <div className="ih-page-shell">
+        <PageHeader
+          title="Mekhala Nazim"
+          subtitle="One nazim per mekhala, promoted from an existing member"
+          actions={isSuperAdmin && (
+            <button onClick={() => openForm(null)} className="ih-band-btn">
               <Plus className="h-4 w-4" />
               Add Nazim
             </button>
           )}
-        </div>
+        />
 
         {isSuperAdmin && (
           <button onClick={() => openForm(null)} title="Add Nazim" aria-label="Add Nazim" className="ih-fab">
@@ -184,11 +180,11 @@ const MekhalaNazimManagement = () => {
           </button>
         )}
 
-        <div className="relative mb-3 sm:max-w-xs">
+        <div className="ih-surface mb-3 p-2 sm:p-3"><div className="relative">
           <Search className="ih-filter-icon" />
           <input value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by name or Rukn ID…" className="ih-field h-[44px] pr-3 text-base sm:h-9 sm:text-sm" />
-        </div>
+        </div></div>
 
         {loading ? (
           <div className="flex items-center justify-center py-16">
@@ -201,7 +197,7 @@ const MekhalaNazimManagement = () => {
             <p className="text-xs text-gray-500">Create a mekhala under Master Data first, then assign a nazim here.</p>
           </div>
         ) : (
-          <div className="ih-section-card ih-list overflow-hidden">
+          <div className="ih-list-grid">
             {nazims.map((n) => (
               <div key={n._id} className="ih-list-row">
                 <span className="ih-avatar bg-primary/10 text-primary">

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { api } from '../../utils/ihthisabi/api'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import UserManagement from '../../components/ihthisabi/UserManagement'
 import UserManagementDynamic from '../../components/ihthisabi/UserManagementDynamic'
 import AbroadCountryManagement from '../../components/ihthisabi/AbroadCountryManagement'
@@ -60,6 +61,13 @@ const TOOLTIP = {
 // backend) so it only reads 100% when every member submitted.
 const pctOf = (n, total) => (total > 0 ? Math.floor((n / total) * 1000) / 10 : 0)
 // Dynamic Forms temporarily hidden
+
+// Sections drawn by this file; the rest are components with their own header.
+const PAGE_HEADERS = {
+  dashboard: { title: 'Admin Dashboard' },
+  unitadmins: { title: 'Unit Admins', subtitle: 'Upload, message and manage the admin of every unit' },
+  districtadmins: { title: 'District Admins', subtitle: 'Who looks after each district' },
+}
 
 const AdminDashboard = () => {
   const navigate = useNavigate()
@@ -559,34 +567,29 @@ const AdminDashboard = () => {
   return (
     <div className="ih-screen bg-gray-50">
       <div className="ih-page-shell">
-        {/* Header — hidden below lg: the app bar (visible <lg) already names the
-            page and shows the user's identity; showing this too would duplicate both. */}
-        <div className="ih-page-header hidden lg:flex">
-          <div className="min-w-0">
-            <h1 className="ih-page-title">Admin Dashboard</h1>
-            <p className="ih-page-subtitle truncate">
-              Welcome back, <span className="font-medium text-gray-900">{user?.name || user?.email}</span>
-            </p>
-          </div>
-          {hasError && (
-            <button
-              onClick={retryFailedRequests}
-              className="btn-primary shrink-0 gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-4 sm:py-2 sm:text-sm"
-            >
-              <Activity className="w-3.5 h-3.5" />
-              Retry
-            </button>
-          )}
-        </div>
+        {/* The other sections open with their own header. */}
+        {PAGE_HEADERS[activeTab] && (
+          <PageHeader
+            {...PAGE_HEADERS[activeTab]}
+            subtitle={activeTab === 'dashboard' ? `Welcome back, ${user?.name || user?.email}` : PAGE_HEADERS[activeTab].subtitle}
+            actions={activeTab === 'districtadmins' && (
+              <button
+                onClick={() => { setSelectedDistrictAdminId(null); setShowDistrictAdminModal(true) }}
+                className="ih-band-btn"
+              >
+                <Plus className="w-4 h-4" />
+                Add District Admin
+              </button>
+            )}
+          />
+        )}
 
-        {/* The header above is desktop-only, so failed loads need their own
-            retry surface below lg. */}
         {hasError && (
-          <div className="lg:hidden mb-3 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5">
-            <p className="min-w-0 text-xs font-medium text-red-700">Some data failed to load.</p>
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5">
+            <p className="min-w-0 text-xs font-medium text-red-700 sm:text-sm">Some data failed to load.</p>
             <button
               onClick={retryFailedRequests}
-              className="btn-primary shrink-0 gap-1.5 px-3.5 text-xs"
+              className="btn-primary shrink-0 gap-1.5 px-3.5 text-xs sm:text-sm"
             >
               <Activity className="w-3.5 h-3.5" />
               Retry
@@ -610,11 +613,10 @@ const AdminDashboard = () => {
         ) : activeTab === 'unitreply' ? (
           <UnitReplyPanel />
         ) : activeTab === 'unitadmins' ? (
-          <div className="space-y-6">
-            
-
+          <div className="grid items-start gap-3 lg:gap-4 2xl:grid-cols-[minmax(0,1fr)_400px]">
+            <div className="grid min-w-0 gap-3 lg:grid-cols-2 lg:gap-4 2xl:order-2 2xl:grid-cols-1">
             {/* Unit Admin Excel Upload */}
-            <div className="ih-surface p-3 sm:p-6">
+            <div className="ih-surface p-3 sm:p-5">
               {/* Tap to expand on phones; always open from lg: where there is room. */}
               <button
                 type="button"
@@ -724,7 +726,7 @@ const AdminDashboard = () => {
             </div>
 
             {/* Unit Admin WhatsApp Broadcast */}
-            <div className="ih-surface p-3 sm:p-6">
+            <div className="ih-surface p-3 sm:p-5">
               <button
                 type="button"
                 onClick={() => setBroadcastCardOpen(o => !o)}
@@ -791,13 +793,13 @@ const AdminDashboard = () => {
               </div>
             </div>
 
+            </div>
+
             {/* Unit Admins List */}
-            <div className="ih-surface">
-              <div className="border-b border-gray-200 px-3 py-2.5 sm:px-6 sm:py-4">
-                <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <div className="ih-surface min-w-0">
+              <div className="border-b border-gray-200 px-3 py-2.5 sm:px-5 sm:py-3 lg:flex lg:flex-row-reverse lg:items-center lg:gap-4">
+                <div className="flex shrink-0 items-center justify-between gap-2 sm:gap-3">
                   <div className="min-w-0">
-                    {/* Title only from lg: — the app bar already names this screen. */}
-                    <h3 className="hidden text-lg font-semibold text-gray-900 lg:block">Unit Admins</h3>
                     <div className="truncate text-[11px] text-gray-600 sm:text-sm">
                       <span>Total Count: <span className="font-semibold text-blue-600">{pagination.total || unitAdmins.length}</span></span>
                       {pagination.pages > 1 && (
@@ -835,7 +837,7 @@ const AdminDashboard = () => {
                 </div>
 
                 {/* Search + district filter — collapsed on phones, always open from sm: */}
-                <div className={`${unitAdminFiltersOpen ? 'grid' : 'hidden'} mt-2.5 grid-cols-1 gap-2 sm:!grid sm:grid-cols-2 lg:grid-cols-3`}>
+                <div className={`${unitAdminFiltersOpen ? 'grid' : 'hidden'} mt-2.5 min-w-0 flex-1 grid-cols-1 gap-2 sm:!grid sm:grid-cols-2 lg:mt-0 lg:grid-cols-3`}>
                   <div className="relative">
                     <Search className="ih-filter-icon" />
                     <input
@@ -875,7 +877,7 @@ const AdminDashboard = () => {
                   )}
                 </div>
               </div>
-              <div className="p-3 sm:p-6">
+              <div className="p-3 sm:px-5 sm:py-3">
                 {unitAdminLoading ? (
                   <div className="text-center py-8">
                     <div className="spinner w-8 h-8 mx-auto mb-4"></div>
@@ -956,7 +958,7 @@ const AdminDashboard = () => {
                             }}
                             className="cursor-pointer hover:bg-gray-50 transition-colors"
                           >
-                            <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
+                            <td className="px-3 sm:px-6 py-2.5 whitespace-nowrap">
                               <div className="flex items-center">
                                 <div className="flex-shrink-0 h-10 w-10">
                                   <div className="h-10 w-10 rounded-full bg-primary-100 flex items-center justify-center">
@@ -971,16 +973,16 @@ const AdminDashboard = () => {
                                 </div>
                               </div>
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            <td className="px-6 py-2.5 whitespace-nowrap text-sm text-gray-900">
                               {admin.unit}
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            <td className="px-6 py-2.5 whitespace-nowrap text-sm text-gray-900">
                               {admin.district}
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            <td className="px-6 py-2.5 whitespace-nowrap text-sm text-gray-900">
                               {admin.area || '-'}
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            <td className="px-6 py-2.5 whitespace-nowrap text-sm text-gray-500">
                               <div>
                                 <div className="flex items-center">
                                   <Phone className="h-4 w-4 mr-1" />
@@ -992,7 +994,7 @@ const AdminDashboard = () => {
                                 </div>
                               </div>
                             </td>
-                            <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
+                            <td className="px-3 sm:px-6 py-2.5 whitespace-nowrap">
                               <span className={`px-2 py-1 text-xs font-medium rounded-full ${
                                 admin.isActive
                                   ? 'bg-green-100 text-green-800'
@@ -1032,11 +1034,9 @@ const AdminDashboard = () => {
             </button>
             {/* District Admins List */}
             <div className="ih-surface">
-              <div className="border-b border-gray-200 px-3 py-2.5 sm:px-6 sm:py-4">
-                <div className="flex items-center justify-between gap-2 sm:gap-3">
+              <div className="border-b border-gray-200 px-3 py-2.5 sm:px-5 sm:py-3 lg:flex lg:flex-row-reverse lg:items-center lg:gap-4">
+                <div className="flex shrink-0 items-center justify-between gap-2 sm:gap-3">
                   <div className="min-w-0">
-                    {/* Title only from lg: — the app bar already names this screen. */}
-                    <h3 className="hidden text-lg font-semibold text-gray-900 lg:block">District Admins</h3>
                     <div className="truncate text-[11px] text-gray-600 sm:text-sm">
                       <span>Total Count: <span className="font-semibold text-blue-600">{districtAdminPagination.total || districtAdmins.length}</span></span>
                       {districtAdminPagination.pages > 1 && (
@@ -1058,18 +1058,11 @@ const AdminDashboard = () => {
                       <SlidersHorizontal className="h-4 w-4" />
                       <ChevronDown className={`h-3 w-3 transition-transform duration-300 ${districtAdminFiltersOpen ? 'rotate-180' : ''}`} />
                     </button>
-
-                    <button
-                      onClick={() => { setSelectedDistrictAdminId(null); setShowDistrictAdminModal(true) }}
-                      className="btn-primary hidden shrink-0 gap-1 sm:inline-flex sm:h-9 sm:px-4 sm:text-sm"
-                    >
-                      <Plus className="h-4 w-4" /> Add District Admin
-                    </button>
                   </div>
                 </div>
 
                 {/* Search + district filter — collapsed on phones, always open from sm: */}
-                <div className={`${districtAdminFiltersOpen ? 'grid' : 'hidden'} mt-2.5 grid-cols-1 gap-2 sm:!grid sm:grid-cols-2 lg:grid-cols-3`}>
+                <div className={`${districtAdminFiltersOpen ? 'grid' : 'hidden'} mt-2.5 min-w-0 flex-1 grid-cols-1 gap-2 sm:!grid sm:grid-cols-2 lg:mt-0 lg:grid-cols-3`}>
                   <div className="relative">
                     <Search className="ih-filter-icon" />
                     <input
@@ -1107,7 +1100,7 @@ const AdminDashboard = () => {
                   )}
                 </div>
               </div>
-              <div className="p-3 sm:p-6">
+              <div className="p-3 sm:px-5 sm:py-3">
                 {districtAdminLoading ? (
                   <div className="text-center py-8">
                     <div className="spinner w-8 h-8 mx-auto mb-4"></div>
@@ -1168,7 +1161,7 @@ const AdminDashboard = () => {
                             onClick={() => { setSelectedDistrictAdminId(admin._id); setShowDistrictAdminModal(true) }}
                             className="cursor-pointer hover:bg-gray-50 transition-colors"
                           >
-                            <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
+                            <td className="px-3 sm:px-6 py-2.5 whitespace-nowrap">
                               <div className="flex items-center">
                                 <div className="flex-shrink-0 h-10 w-10">
                                   <div className="h-10 w-10 rounded-full bg-primary-100 flex items-center justify-center">
@@ -1183,8 +1176,8 @@ const AdminDashboard = () => {
                                 </div>
                               </div>
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{admin.district}</td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            <td className="px-6 py-2.5 whitespace-nowrap text-sm text-gray-900">{admin.district}</td>
+                            <td className="px-6 py-2.5 whitespace-nowrap text-sm text-gray-500">
                               <div>
                                 <div className="flex items-center">
                                   <Phone className="h-4 w-4 mr-1" />
@@ -1196,7 +1189,7 @@ const AdminDashboard = () => {
                                 </div>
                               </div>
                             </td>
-                            <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
+                            <td className="px-3 sm:px-6 py-2.5 whitespace-nowrap">
                               <span className={`px-2 py-1 text-xs font-medium rounded-full ${
                                 admin.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                               }`}>
@@ -1225,7 +1218,7 @@ const AdminDashboard = () => {
           <>
             {/* Stats Grid */}
             {dashboardData && (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 mb-3 sm:mb-6">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 lg:gap-4 mb-3 lg:mb-4">
             {/* Total Users */}
             <div
               onClick={() => navigate('members')}
@@ -1354,13 +1347,13 @@ const AdminDashboard = () => {
         {/* Charts */}
         {dashboardData && (
           <>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 sm:gap-4 mb-3 sm:mb-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-3 lg:gap-4 mb-3 lg:mb-4">
             {/* Current quarter gender submissions chart */}
             <div className="ih-section-card p-2.5 sm:p-5">
               <h3 className="mb-2 text-[11px] font-semibold text-gray-700 sm:text-sm">
                 Q{dashboardData.currentQuarter} {dashboardData.currentYear} — Submissions by Gender
               </h3>
-              <ResponsiveContainer width="100%" height={170}>
+              <ResponsiveContainer width="100%" height={210}>
                 <BarChart
                   data={[
                     { name: 'Male', value: dashboardData.currentQuarterMale || 0, members: dashboardData.maleUsers || 0, fill: '#3b82f6' },
@@ -1378,7 +1371,7 @@ const AdminDashboard = () => {
                       'Submitted',
                     ]}
                   />
-                  <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                  <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={110}>
                     {[{ fill: '#3b82f6' }, { fill: '#ec4899' }].map((entry, index) => (
                       <Cell key={index} fill={entry.fill} />
                     ))}
@@ -1401,9 +1394,9 @@ const AdminDashboard = () => {
                   { name: `Pending ${notSubmitted} (${pctOf(notSubmitted, totalUsers)}%)`, value: notSubmitted },
                 ];
                 return (
-                  <ResponsiveContainer width="100%" height={170}>
+                  <ResponsiveContainer width="100%" height={210}>
                     <PieChart>
-                      <Pie data={pieData} cx="50%" cy="50%" outerRadius={55} dataKey="value" labelLine={false}>
+                      <Pie data={pieData} cx="50%" cy="50%" innerRadius={50} outerRadius={78} dataKey="value" labelLine={false}>
                         <Cell fill="#10b981" />
                         <Cell fill="#e5e7eb" />
                       </Pie>
@@ -1420,7 +1413,6 @@ const AdminDashboard = () => {
                 );
               })()}
             </div>
-          </div>
 
           {/* Quarter comparison gauge */}
           {(() => {
@@ -1431,15 +1423,16 @@ const AdminDashboard = () => {
               { name: `Q${dashboardData.currentQuarter} ${dashboardData.currentYear}`, value: dashboardData.currentQuarterCompletionPercent ?? 0, fill: '#002349', rawCount: curr },
             ];
             return (
-              <div className="ih-surface p-3 sm:p-6 mb-8">
+              <div className="ih-surface p-3 sm:p-5 lg:col-span-2 xl:col-span-1">
                 <h3 className="text-sm font-semibold text-gray-700 mb-1">Quarter vs Quarter Submissions</h3>
-                <p className="text-xs text-gray-400 mb-4">
+                <p className="text-xs text-gray-400 mb-1">
                   Share of the {dashboardData.totalRuknUsers || 0} active members who submitted in each quarter
                 </p>
                 <ResponsiveContainer width="100%" height={200}>
                   <RadialBarChart
-                    innerRadius="30%"
-                    outerRadius="90%"
+                    cy="76%"
+                    innerRadius="50%"
+                    outerRadius="136%"
                     data={gaugeData}
                     startAngle={180}
                     endAngle={0}
@@ -1456,7 +1449,9 @@ const AdminDashboard = () => {
                       formatter={(value, name, props) => [`${props.payload.rawCount} submissions · ${value}% of members`, props.payload.name]}
                     />
                     <Legend
+                      iconSize={8}
                       iconType="circle"
+                      wrapperStyle={{ fontSize: 12 }}
                       formatter={(value, entry) => `${entry.payload.name}: ${entry.payload.rawCount} (${entry.payload.value}%)`}
                     />
                   </RadialBarChart>
@@ -1464,12 +1459,14 @@ const AdminDashboard = () => {
               </div>
             );
           })()}
+          </div>
           </>
         )}
 
+        <div className="mb-3 grid gap-3 lg:mb-4 lg:gap-4 xl:grid-cols-2">
         {/* District-wise completion: active members vs members who submitted */}
         {dashboardData && (
-          <div className="ih-surface p-3 sm:p-6 mb-6">
+          <div className="ih-surface min-w-0 p-3 sm:p-5">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
               <div>
                 <h3 className="text-sm font-semibold text-gray-700">District-wise Submissions</h3>
@@ -1584,9 +1581,9 @@ const AdminDashboard = () => {
                           )
                         }}
                       />
-                      <Legend />
-                      <Bar dataKey="totalMembers" name="Total members" fill="#94a3b8" radius={[0, 4, 4, 0]} />
-                      <Bar dataKey="submitted" name={`Submitted (Q${dashboardData.currentQuarter} ${dashboardData.currentYear})`} fill="#002349" radius={[0, 4, 4, 0]} />
+                      <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
+                      <Bar dataKey="totalMembers" name="Total members" fill="#94a3b8" radius={[0, 4, 4, 0]} maxBarSize={36} />
+                      <Bar dataKey="submitted" name={`Submitted (Q${dashboardData.currentQuarter} ${dashboardData.currentYear})`} fill="#002349" radius={[0, 4, 4, 0]} maxBarSize={36} />
                     </BarChart>
                   </ResponsiveContainer>
                 )
@@ -1596,8 +1593,8 @@ const AdminDashboard = () => {
         )}
 
         {/* Unit completion: how many members of each unit submitted this period */}
-        <div className="ih-surface p-3 sm:p-6 mb-6">
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
+        <div className="ih-surface min-w-0 p-3 sm:p-5">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4 xl:max-2xl:flex-col">
             <div>
               <h3 className="text-sm font-semibold text-gray-700">Unit Submission Status</h3>
               <p className="text-xs text-gray-400">
@@ -1740,13 +1737,14 @@ const AdminDashboard = () => {
             <p className="text-sm text-gray-400 text-center py-6">No data</p>
           )}
         </div>
+        </div>
 
         {/* Recent Submissions */}
-        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-          <div className="px-6 py-5 border-b border-gray-100">
+        <div className="ih-surface overflow-hidden">
+          <div className="px-3 py-3 sm:px-5 sm:py-4 border-b border-gray-100">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">Recent Submissions</h2>
+                <h2 className="text-base font-semibold text-gray-900">Recent Submissions</h2>
                 <p className="text-sm text-gray-500 mt-0.5">Latest activity from members</p>
               </div>
               <div className="flex items-center space-x-2">
@@ -1756,7 +1754,7 @@ const AdminDashboard = () => {
             </div>
           </div>
           
-          <div className="divide-y divide-gray-100">
+          <div className={submissions.length > 0 ? 'xl:grid xl:grid-cols-2 xl:gap-x-5' : ''}>
             {submissions.length === 0 ? (
               <div className="text-center py-16">
                 <div className="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -1767,7 +1765,7 @@ const AdminDashboard = () => {
               </div>
             ) : (
               submissions.slice(0, 8).map((submission) => (
-                <div key={submission.id} className="px-6 py-4 hover:bg-gray-50 transition-colors duration-150">
+                <div key={submission.id} className="border-b border-gray-100 px-3 py-3 hover:bg-gray-50 transition-colors duration-150 sm:px-5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-3">
                       <div className="relative">

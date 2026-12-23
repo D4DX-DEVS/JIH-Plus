@@ -2,6 +2,7 @@ import ResponsiveTable from "../tables/ResponsiveTable.jsx";
 import React, { useState, useEffect, useCallback } from 'react';
 import { X, Scissors, GitMerge, ArrowRightLeft, ChevronDown, ChevronUp, Plus, Pencil, Trash2, Search } from 'lucide-react';
 import { api } from '../../utils/ihthisabi/api';
+import PageHeader from './PageHeader';
 import Pagination from './Pagination';
 
 const BASE = '/ihthisabi/admin/master-data';
@@ -1634,24 +1635,11 @@ export default function MasterDataManagement() {
 
   return (
     <div>
-      {/* Title hidden on mobile — the app bar already names this screen there. */}
-      <div className="hidden lg:block mb-4">
-        <h2 className="text-lg font-semibold text-[#002349]">മാസ്റ്റർ ഡാറ്റ — Locations</h2>
-        <p className="text-sm text-gray-500">Derived from member data. Use Add, Split, Merge, Transfer to manage locations.</p>
-      </div>
-
-      {/* Tab bar */}
-      <div className="ih-pill-tabs mb-4">
-        {TABS.map(({ id, label }) => (
-          <button
-            key={id}
-            onClick={() => setActiveTab(id)}
-            className={`ih-pill-tab ${activeTab === id ? 'ih-pill-tab-active' : ''}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <PageHeader
+        title="Master Data"
+        subtitle="Locations come from member data. Add, split, merge or transfer them here."
+        tabs={TABS.map(({ id, label }) => ({ key: id, label, active: activeTab === id, onSelect: () => setActiveTab(id) }))}
+      />
 
       <div className="overflow-x-auto">
         {activeTab === 'mekhalas' && <MekhalasTab />}

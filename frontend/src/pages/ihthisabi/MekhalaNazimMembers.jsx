@@ -1,5 +1,6 @@
 import ResponsiveTable from '../../components/tables/ResponsiveTable.jsx'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { Search } from 'lucide-react'
 import { api } from '../../utils/ihthisabi/api'
 import Pagination from '../../components/ihthisabi/Pagination'
@@ -65,17 +66,12 @@ const MekhalaNazimMembers = () => {
 
   return (
     <div className="ih-screen bg-gray-50">
-      <div className="ih-page-shell max-w-5xl">
-        <div className="mb-2 hidden min-w-0 lg:mb-3 lg:block">
-          <h1 className="ih-page-title">Members</h1>
-          <p className="ih-page-subtitle">
-            {mekhala ? `${mekhala} mekhala — ` : ''}members of your districts
-          </p>
-        </div>
+      <div className="ih-page-shell">
+        <PageHeader title="Members" subtitle={`${mekhala ? `${mekhala} mekhala: ` : ''}members of your districts`} />
 
         {/* Filters — placeholders carry the labels. */}
-        <div className="ih-surface mb-3 space-y-2 p-2 sm:p-3">
-          <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="ih-surface mb-3 space-y-2 p-2 sm:p-3 lg:flex lg:items-center lg:gap-3 lg:space-y-0">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
             <div className="relative min-w-0 flex-1">
               <Search className="ih-filter-icon" />
               <input

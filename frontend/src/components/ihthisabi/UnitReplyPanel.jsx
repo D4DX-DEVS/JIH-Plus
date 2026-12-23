@@ -19,6 +19,7 @@ import { useError } from '../../contexts/ErrorContext'
 import { downloadUnitReplyPDF } from '../../utils/unitReplyPdfGenerator'
 import letterheadImage from '../../assets/LH.png'
 import ConfirmationModal from './ConfirmationModal'
+import PageHeader from './PageHeader'
 import ReplyTemplateBuilder from './ReplyTemplateBuilder'
 import { QUARTER_LABELS, newId, periodLabel, renderReply } from '../../utils/ihthisabi/replyTemplateEngine'
 
@@ -680,8 +681,16 @@ export default function UnitReplyPanel() {
   const hasTemplate = !!saved?.length
 
   return (
-    <div className="space-y-3 sm:space-y-4">
-      <div className="ih-surface p-3 sm:p-5">
+    <div className="space-y-3 lg:space-y-4">
+      <PageHeader
+        title="Unit Reply"
+        subtitle="Send each unit a written reply for its quarter"
+        tabs={[
+          { key: 'send', label: 'Send replies', icon: Send },
+          { key: 'template', label: 'Reply template', icon: Settings, dot: !infoLoading && (dirty || !hasTemplate) },
+        ].map((t) => ({ ...t, active: tab === t.key, onSelect: () => setTab(t.key) }))}
+      />
+      <div className="ih-surface p-3 sm:px-5 sm:py-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Report quarter</p>
@@ -730,27 +739,6 @@ export default function UnitReplyPanel() {
               <span className="ih-chip ih-chip-dot bg-[#fdf1dc] text-[#a06a12]">No {periodName} template yet</span>
             )}
           </div>
-        </div>
-        <div className="ih-segment mt-3" role="tablist" aria-label="Unit reply">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'send'}
-            onClick={() => setTab('send')}
-            className={`ih-segment-btn gap-1.5 ${tab === 'send' ? 'ih-segment-btn-active' : ''}`}
-          >
-            <Send className="h-3.5 w-3.5" /> Send replies
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'template'}
-            onClick={() => setTab('template')}
-            className={`ih-segment-btn gap-1.5 ${tab === 'template' ? 'ih-segment-btn-active' : ''}`}
-          >
-            <Settings className="h-3.5 w-3.5" /> Reply template
-            {!infoLoading && (dirty || !hasTemplate) && <span className="h-1.5 w-1.5 rounded-full bg-[#e0a030]" aria-hidden />}
-          </button>
         </div>
       </div>
 

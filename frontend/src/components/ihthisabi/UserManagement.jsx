@@ -7,6 +7,7 @@ import UserProfileModal from './UserProfileModal'
 import ConfirmationModal from './ConfirmationModal'
 import MemberFormModal, { LocationSelects } from './MemberFormModal'
 import { MemberCategoryBadge } from './MemberCategoryControl'
+import PageHeader from './PageHeader'
 import Pagination from './Pagination'
 import RuknPhoto from './RuknPhoto'
 import PhotoFilter from './PhotoFilter'
@@ -396,7 +397,7 @@ const UserManagement = () => {
   }
 
   return (
-    <div className="space-y-2 sm:space-y-5">
+    <div className="space-y-2 sm:space-y-4">
       {!showUnitAdminsOnly && (
         <button
           onClick={() => setShowAddMemberModal(true)}
@@ -405,60 +406,50 @@ const UserManagement = () => {
           <Plus className="h-5 w-5" />
         </button>
       )}
-      {/* Header — title hidden on mobile, the app bar already names the page.
-          Actions collapse to icons so they stay on one row. */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="hidden min-w-0 lg:block">
-          <h2 className="ih-page-title">User Management</h2>
-          <p className="ih-page-subtitle">
-            {showUnitAdminsOnly ? 'Manage unit admins' : 'Manage users uploaded from Excel files'}
-          </p>
-        </div>
-
-        <div className="flex w-full items-center gap-2 lg:w-auto">
-          <button
-            onClick={() => {
-              setShowUnitAdminsOnly(!showUnitAdminsOnly)
-              resetFilters()
-            }}
-            className={`inline-flex h-[44px] min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-3 text-[11px] font-medium transition-colors sm:h-9 sm:flex-none sm:px-4 sm:text-sm ${
-              showUnitAdminsOnly ? 'bg-primary text-white shadow-sm' : 'text-gray-600 hover:text-gray-900'
-            }`}
-            style={showUnitAdminsOnly ? undefined : { backgroundColor: 'rgba(16,24,40,0.04)' }}
-          >
-            <Settings className="h-4 w-4 shrink-0" />
-            <span className="truncate">{showUnitAdminsOnly ? 'Regular Users' : 'Unit Admins'}</span>
-          </button>
-
-          {(meta.totalUsers > 0 || users.length > 0) && !showUnitAdminsOnly && (
+      <PageHeader
+        title="All Members"
+        subtitle={showUnitAdminsOnly ? 'Unit admins and their contact details' : 'Members added here or uploaded from Excel'}
+        onPhone="actions"
+        tabsLabel="Account type"
+        tabs={[
+          { key: 'members', label: 'Members', icon: Users },
+          { key: 'unitadmins', label: 'Unit Admins', icon: Settings },
+        ].map((t) => ({
+          ...t,
+          active: showUnitAdminsOnly === (t.key === 'unitadmins'),
+          onSelect: () => {
+            if (showUnitAdminsOnly === (t.key === 'unitadmins')) return
+            setShowUnitAdminsOnly(!showUnitAdminsOnly)
+            resetFilters()
+          },
+        }))}
+        actions={showUnitAdminsOnly ? null : <>
+          {(meta.totalUsers > 0 || users.length > 0) && (
             <button
               onClick={() => setShowDeleteAllModal(true)}
               title="Delete all users"
-              className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-red-50 text-red-500 transition-colors hover:bg-red-100 sm:h-9 sm:w-9"
+              className="ih-band-btn ih-band-btn-quiet"
             >
               <Trash2 className="h-4 w-4" />
+              Delete all
             </button>
           )}
-          {!showUnitAdminsOnly && (
-            <>
-              <button
-                onClick={() => setShowAddMemberModal(true)}
-                className="btn-primary hidden shrink-0 gap-1 px-3 text-[11px] sm:inline-flex sm:h-9 sm:px-4 sm:text-sm"
-              >
-                <UserPlus className="h-4 w-4" />
-                <span>Add Member</span>
-              </button>
-              <button
-                onClick={() => { setUploadResult(null); setShowUploadModal(true) }}
-                className="btn-ghost h-[44px] shrink-0 gap-1 rounded-full border border-gray-300 px-3 text-[11px] sm:h-9 sm:px-4 sm:text-sm"
-              >
-                <Upload className="h-4 w-4" />
-                Upload
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+          <button
+            onClick={() => { setUploadResult(null); setShowUploadModal(true) }}
+            className="ih-band-btn ih-band-btn-quiet"
+          >
+            <Upload className="h-4 w-4" />
+            Upload
+          </button>
+          <button
+            onClick={() => setShowAddMemberModal(true)}
+            className="ih-band-btn hidden sm:inline-flex"
+          >
+            <UserPlus className="h-4 w-4" />
+            Add Member
+          </button>
+        </>}
+      />
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-2 sm:gap-4">
@@ -493,8 +484,8 @@ const UserManagement = () => {
 
       {/* Filters */}
       {/* Filters — placeholders carry the labels so no label rows are needed. */}
-      <div className="ih-surface p-2 sm:p-3">
-        <div className="flex items-center gap-2">
+      <div className="ih-surface p-2 sm:p-3 lg:flex lg:flex-wrap lg:items-center lg:gap-3">
+        <div className="flex items-center gap-2 lg:min-w-64 lg:flex-1">
           <div className="relative min-w-0 flex-1">
             <Search className="ih-filter-icon" />
             <input
@@ -515,7 +506,7 @@ const UserManagement = () => {
           )}
         </div>
 
-        <div className="mt-2 grid grid-cols-3 gap-2">
+        <div className="mt-2 grid grid-cols-3 gap-2 lg:mt-0 lg:min-w-[420px] lg:flex-[2]">
           <select
             value={selectedDistrictId}
             onChange={(e) => handleDistrictFilterChange(e.target.value)}
@@ -559,7 +550,7 @@ const UserManagement = () => {
         </div>
 
         {!showUnitAdminsOnly && (
-          <PhotoFilter value={photoFilter} onChange={setPhotoFilter} counts={photoCounts} className="mt-2" />
+          <PhotoFilter value={photoFilter} onChange={setPhotoFilter} counts={photoCounts} className="mt-2 lg:mt-0" />
         )}
       </div>
 

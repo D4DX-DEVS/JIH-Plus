@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../../utils/ihthisabi/api';
 import ConfirmationModal from '../../components/ihthisabi/ConfirmationModal';
+import PageHeader from '../../components/ihthisabi/PageHeader';
 import FieldCanvas from '../../components/reportBuilder/FieldCanvas';
 import FieldTypeSelector from '../../components/reportBuilder/FieldTypeSelector';
 import DynamicFormRenderer from '../../components/reportRenderer/DynamicFormRenderer';
@@ -647,66 +648,59 @@ const DynamicFormsAdmin = () => {
       : formDetail?.parts?.length ? partsToPages(formDetail.parts) : [];
 
     return (
-      <div className="ih-screen bg-gray-50 p-4 sm:p-6">
-        <div className="max-w-3xl mx-auto">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <button onClick={() => navigate('/ihthisabi/admin/dynamic-forms')}
-              className="flex items-center py-2 text-gray-600 hover:text-gray-900 transition-colors">
-              <ArrowLeft className="w-5 h-5 mr-2" /> Back to Reports
-            </button>
-            {formDetail && (
-              <div className="flex gap-2">
-                <button onClick={() => navigate(`/ihthisabi/admin/dynamic-forms/${formId}/edit`)}
-                  title="Edit"
-                  className="flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors">
-                  <Edit2 className="w-4 h-4" /> <span className="hidden sm:inline">Edit</span>
-                </button>
-                <button onClick={() => navigate(`/ihthisabi/admin/dynamic-forms/${formId}/submissions`)}
-                  title="Submissions"
-                  className="flex items-center gap-2 px-4 py-2 bg-black text-white rounded-lg hover:bg-primary/90 transition-colors">
-                  <Inbox className="w-4 h-4" /> <span className="hidden sm:inline">Submissions</span>
-                </button>
-              </div>
-            )}
-          </div>
+      <div className="ih-screen bg-gray-50">
+        <div className="ih-page-shell">
+          <PageHeader
+            title={formDetail?.title || 'Report'}
+            subtitle={formDetail && (formDetail.description || 'No description provided')}
+            onPhone="title"
+            back={{ label: 'Back to Reports', onClick: () => navigate('/ihthisabi/admin/dynamic-forms') }}
+            actions={formDetail && <>
+              <button onClick={() => navigate(`/ihthisabi/admin/dynamic-forms/${formId}/edit`)}
+                title="Edit" className="ih-band-btn ih-band-btn-quiet">
+                <Edit2 className="w-4 h-4" /> Edit
+              </button>
+              <button onClick={() => navigate(`/ihthisabi/admin/dynamic-forms/${formId}/submissions`)}
+                title="Submissions" className="ih-band-btn">
+                <Inbox className="w-4 h-4" /> Submissions
+              </button>
+            </>}
+          />
 
           {loading ? <Loader /> : !formDetail ? (
             <div className="ih-surface px-4 py-12 text-center">
               <p className="text-sm text-gray-500">Report not found</p>
             </div>
           ) : (
-            <>
-              <div className="ih-surface p-5 sm:p-6 mb-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h1 className="text-lg font-semibold text-gray-900">{formDetail.title}</h1>
-                    <p className="text-sm text-gray-500 mt-0.5">{formDetail.description || 'No description provided'}</p>
-                  </div>
-                  <span className={`ih-chip ih-chip-dot ${
-                    formDetail.isPublished ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'
-                  }`}>
-                    {formDetail.isPublished ? 'Published' : 'Draft'}
-                  </span>
+            <div className="grid items-start gap-3 lg:gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+              <dl className="ih-surface grid grid-cols-2 gap-4 p-4 sm:grid-cols-4 sm:px-5 xl:order-2 xl:grid-cols-1">
+                <div>
+                  <dt className="text-xs text-gray-500">Status</dt>
+                  <dd className="mt-1">
+                    <span className={`ih-chip ih-chip-dot ${
+                      formDetail.isPublished ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'
+                    }`}>
+                      {formDetail.isPublished ? 'Published' : 'Draft'}
+                    </span>
+                  </dd>
                 </div>
-                <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <p className="text-[10px] font-medium uppercase tracking-wide text-gray-400">Target Users</p>
-                    <div className="mt-1"><TargetChips form={formDetail} /></div>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-medium uppercase tracking-wide text-gray-400">Pages</p>
-                    <p className="mt-1 text-sm font-semibold text-gray-900">
-                      {previewPages.length} · {previewPages.reduce((n, p) => n + (p.fields?.length || 0), 0)} fields
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-medium uppercase tracking-wide text-gray-400">Created</p>
-                    <p className="mt-1 text-sm font-semibold text-gray-900">
-                      {formDetail.createdAt ? new Date(formDetail.createdAt).toLocaleDateString() : '-'}
-                    </p>
-                  </div>
+                <div>
+                  <dt className="text-xs text-gray-500">Submitted by</dt>
+                  <dd className="mt-1"><TargetChips form={formDetail} /></dd>
                 </div>
-              </div>
+                <div>
+                  <dt className="text-xs text-gray-500">Length</dt>
+                  <dd className="mt-1 text-sm font-semibold text-gray-900">
+                    {previewPages.length} {previewPages.length === 1 ? 'page' : 'pages'}, {previewPages.reduce((n, p) => n + (p.fields?.length || 0), 0)} fields
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-gray-500">Created</dt>
+                  <dd className="mt-1 text-sm font-semibold text-gray-900">
+                    {formDetail.createdAt ? new Date(formDetail.createdAt).toLocaleDateString() : '-'}
+                  </dd>
+                </div>
+              </dl>
 
               {previewPages.length === 0 ? (
                 <div className="ih-surface px-4 py-8 text-center">
@@ -717,7 +711,7 @@ const DynamicFormsAdmin = () => {
                   <DynamicFormRenderer report={{ ...formDetail, pages: previewPages }} disabled onSubmit={() => {}} />
                 </div>
               )}
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -733,41 +727,26 @@ const DynamicFormsAdmin = () => {
 
     return (
       <div className="ih-screen bg-gray-50">
-        <div className="ih-page-shell max-w-3xl">
-          <button onClick={() => navigate(-1)}
-            className="mb-3 inline-flex items-center gap-1.5 py-2 text-xs font-medium text-gray-500 transition-colors hover:text-gray-900 sm:text-sm">
-            <ArrowLeft className="w-4 h-4" /> Back
-          </button>
+        <div className="ih-page-shell">
+          <PageHeader
+            title={submission ? submission.submittedBy?.name || submission.submittedBy?.ruknId || 'Unknown' : 'Submission'}
+            subtitle={submission && [
+              submission.submittedBy?.ruknId,
+              scope,
+              ROLE_LABEL[submission.submittedRole] || submission.submittedRole,
+              submission.createdAt && new Date(submission.createdAt).toLocaleString(),
+            ].filter(Boolean).join(', ')}
+            onPhone="title"
+            back={{ label: 'Back', onClick: () => navigate(-1) }}
+          />
 
           {loading ? <Loader /> : !submission ? (
             <div className="ih-surface px-4 py-12 text-center">
               <p className="text-sm text-gray-500">Submission not found</p>
             </div>
           ) : (
-            <>
-              <div className="ih-surface p-4 sm:p-6 mb-3">
-                <div className="flex items-start gap-3">
-                  <span className="ih-avatar bg-primary/10 text-primary">
-                    {(submission.submittedBy?.name || '?').charAt(0).toUpperCase()}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <h1 className="text-sm font-bold text-gray-900 sm:text-base">
-                      {submission.submittedBy?.name || submission.submittedBy?.ruknId || 'Unknown'}
-                    </h1>
-                    <p className="ih-list-meta mt-0.5">
-                      {submission.submittedBy?.ruknId}{scope ? ` · ${scope}` : ''}
-                    </p>
-                    <p className="ih-list-meta mt-0.5">
-                      {submission.createdAt ? new Date(submission.createdAt).toLocaleString() : '-'}
-                    </p>
-                  </div>
-                  <span className="ih-chip bg-gray-100 text-gray-600">
-                    {ROLE_LABEL[submission.submittedRole] || submission.submittedRole}
-                  </span>
-                </div>
-              </div>
-
-              <div className="ih-surface mb-3">
+            <div className="grid items-start gap-3 lg:gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+              <div className="ih-surface min-w-0">
                 <div className="px-4 pt-4 sm:px-6 sm:pt-6">
                   <h2 className="text-sm font-semibold text-gray-900 sm:text-base">Answers</h2>
                 </div>
@@ -825,7 +804,7 @@ const DynamicFormsAdmin = () => {
                   </button>
                 </div>
               </div>
-            </>
+            </div>
           )}
         </div>
 
@@ -846,19 +825,16 @@ const DynamicFormsAdmin = () => {
   // ── List ────────────────────────────────────────────────────────────────────
   return (
     <div className="ih-screen bg-gray-50">
-      <div className="ih-page-shell max-w-5xl">
-        <div className="mb-2 flex items-center justify-between gap-2 sm:mb-3">
-          <div className="hidden min-w-0 lg:block">
-            <h1 className="ih-page-title">Report Management</h1>
-            <p className="ih-page-subtitle">Build reports and assign them to a role</p>
-          </div>
-          <button onClick={() => navigate('/ihthisabi/admin/dynamic-forms/create')}
-            className="hidden min-h-[44px] sm:min-h-0 shrink-0 items-center gap-1.5 rounded-full bg-[#161F2F] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1a2538] sm:flex sm:px-4 sm:py-2.5 sm:text-sm">
-            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span className="sm:hidden">New report</span>
-            <span className="hidden sm:inline">Create New Report</span>
-          </button>
-        </div>
+      <div className="ih-page-shell">
+        <PageHeader
+          title="Report Management"
+          subtitle="Build reports and assign them to a role"
+          actions={
+            <button onClick={() => navigate('/ihthisabi/admin/dynamic-forms/create')} className="ih-band-btn">
+              <Plus className="h-4 w-4" /> Create New Report
+            </button>
+          }
+        />
 
         <button onClick={() => navigate('/ihthisabi/admin/dynamic-forms/create')} title="New report" aria-label="New report" className="ih-fab">
           <Plus className="h-5 w-5" />
@@ -875,11 +851,11 @@ const DynamicFormsAdmin = () => {
             </button>
           </div>
         ) : (
-          <div className="ih-section-card ih-list overflow-hidden">
+          <div className="ih-list-grid">
             {forms.map((f) => {
               const published = f.isPublished === true;
               return (
-                <div key={f._id} className="ih-list-row">
+                <div key={f._id} className="ih-list-row max-sm:flex-wrap">
                   <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                     published ? 'bg-[#161F2F] text-white' : 'bg-gray-100 text-gray-500'
                   }`}>
@@ -902,7 +878,7 @@ const DynamicFormsAdmin = () => {
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-gray-50 p-0.5">
+                  <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-gray-50 p-0.5 max-sm:w-full max-sm:justify-end">
                     <button onClick={() => navigate(`/ihthisabi/admin/dynamic-forms/${f._id}/edit`)} title="Edit"
                       className="ih-action ih-action-edit">
                       <Edit2 className="w-3.5 h-3.5" />

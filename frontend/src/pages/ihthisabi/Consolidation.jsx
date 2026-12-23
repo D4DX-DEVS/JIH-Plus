@@ -1,9 +1,10 @@
 import ResponsiveTable from "../../components/tables/ResponsiveTable.jsx";
 import React, { useEffect, useMemo, useState } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { api } from '../../utils/ihthisabi/api'
-import { AlertCircle, Users, RefreshCcw, Trophy, X, FileText, SlidersHorizontal, ChevronDown, MapPin, ClipboardList } from 'lucide-react'
+import { AlertCircle, Users, RefreshCcw, Trophy, X, FileText, SlidersHorizontal, ChevronDown, ClipboardList } from 'lucide-react'
 import { getAvailableQuarters, getQuarterName } from '../../utils/ihthisabi/quarterHelper'
 import RowColumnReadonly from '../../components/reportRenderer/RowColumnReadonly.jsx'
 import { ACCEPTED_VALUE, confirmOptionText } from '../../utils/formFieldTypes'
@@ -517,7 +518,7 @@ const Consolidation = () => {
     }[question.answerType] || question.answerType
 
     return (
-      <div key={question.questionId} className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+      <div key={question.questionId} className={`bg-white rounded-xl shadow-sm border border-gray-200 p-4 ${isTable ? 'lg:col-span-full' : ''}`}>
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-gray-900">{question.questionText}</h3>
@@ -550,7 +551,7 @@ const Consolidation = () => {
     const section = question.section || ''
     if (section && section !== lastSection) {
       questionBlocks.push(
-        <div key={`section-${questionBlocks.length}`} className="pt-2">
+        <div key={`section-${questionBlocks.length}`} className="pt-1 lg:col-span-full">
           <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wider">
             {section}
             {question.sectionMl && question.sectionMl !== section && (
@@ -569,41 +570,22 @@ const Consolidation = () => {
   return (
     <div className="ih-screen bg-gray-50">
       <div className="ih-page-shell">
-        {/* Desktop-only heading — the app bar names the screen on phones. */}
-        <div className="mb-4 hidden lg:block">
-          <h1 className="ih-page-title">Consolidation</h1>
-          <p className="ih-page-subtitle">
-            Pick a {isReports ? 'report' : 'quarter'} to see the combined results of every answer
-          </p>
-        </div>
-
         {/* What to consolidate: the members' quarterly form or a Report
             Management report */}
-        <div className="ih-segment mb-3 sm:mb-4 sm:inline-flex" role="tablist" aria-label="Consolidate">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isReports}
-            onClick={() => switchSource('forms')}
-            className={`ih-segment-btn gap-1.5 ${!isReports ? 'ih-segment-btn-active' : ''}`}
-          >
-            <ClipboardList className="h-3.5 w-3.5" /> Forms
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isReports}
-            onClick={() => switchSource('reports')}
-            className={`ih-segment-btn gap-1.5 ${isReports ? 'ih-segment-btn-active' : ''}`}
-          >
-            <FileText className="h-3.5 w-3.5" /> Reports
-          </button>
-        </div>
+        <PageHeader
+          title="Consolidation"
+          subtitle={`Pick a ${isReports ? 'report' : 'quarter'} to see the combined results of every answer`}
+          tabsLabel="Consolidate"
+          tabs={[
+            { key: 'forms', label: 'Forms', icon: ClipboardList },
+            { key: 'reports', label: 'Reports', icon: FileText },
+          ].map(t => ({ ...t, active: isReports === (t.key === 'reports'), onSelect: () => switchSource(t.key) }))}
+        />
 
         {/* Period (or report) + scope in one compact strip. Location filters
             are folded away on phones (toggle on the right) and always open from sm:. */}
-        <div className="ih-surface mb-3 p-2.5 sm:mb-4 sm:p-3">
-          <div className="grid grid-cols-[1fr_1fr_auto] gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <div className="ih-surface mb-3 p-2.5 sm:p-3 lg:flex lg:items-start lg:gap-3">
+          <div className="grid grid-cols-[1fr_1fr_auto] gap-2 sm:flex sm:flex-wrap sm:items-center lg:shrink-0 lg:flex-nowrap">
             {isReports ? (
               <select
                 value={reportId}
@@ -663,7 +645,7 @@ const Consolidation = () => {
             </button>
           </div>
 
-          <div className={`${filtersOpen ? 'grid' : 'hidden'} mt-2 grid-cols-2 gap-2 sm:!grid sm:grid-cols-3 sm:gap-3`}>
+          <div className={`${filtersOpen ? 'grid' : 'hidden'} mt-2 grid-cols-2 gap-2 sm:!grid sm:grid-cols-3 lg:mt-0 lg:flex-1 lg:gap-3`}>
             <select value={district} onChange={(e) => setDistrict(e.target.value)} aria-label="District" className={selectClass}>
               <option value="all">All Districts</option>
               {districts.map(d => <option key={d} value={d}>{d}</option>)}
@@ -747,32 +729,24 @@ const Consolidation = () => {
         {/* Results */}
         {!fetching && !formMissing && !error && data && (
           <>
-            {/* Summary card — the count is the headline. (No bg-white/… tints
-                in here: the global surface rule turns those solid white.) */}
-            <div className="mb-3 rounded-2xl bg-gradient-to-br from-[#1E1040] to-[#2D1B69] p-4 text-white sm:mb-4 sm:p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-purple-300">
-                    {isReports
-                      ? ['Report', reportRolesOf(report).map(r => ROLE_LABELS[r] || r).join(' + '), reportPeriodOf(report)]
-                        .filter(Boolean).join(' · ')
-                      : form?.title}
-                  </p>
-                  <p className="mt-0.5 text-lg font-bold leading-tight break-words sm:text-xl">
-                    {isReports ? report?.title : `${getQuarterName(Number(selectedQuarter))} ${selectedYear}`}
-                  </p>
-                  <p className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full bg-[#7B4FF2]/25 px-2 py-0.5 text-[11px] font-medium text-purple-100">
-                    <MapPin className="h-3 w-3 shrink-0" />
-                    <span className="min-w-0 break-words">{scopeLabel}</span>
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-3xl font-extrabold leading-none sm:text-4xl">{totalSubmissions}</p>
-                  <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-purple-300">
-                    <Users className="h-3 w-3" /> submissions
-                  </p>
-                </div>
+            {/* What is being counted, and the count. */}
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[#E8ECF5] px-4 py-3 text-[#161F2F] sm:px-5">
+              <div className="min-w-0">
+                <p className="text-base font-bold leading-tight break-words sm:text-lg">
+                  {isReports ? report?.title : `${getQuarterName(Number(selectedQuarter))} ${selectedYear}`}
+                </p>
+                <p className="mt-1 text-xs leading-snug text-[#475069] break-words sm:text-sm">
+                  {[
+                    isReports ? reportRolesOf(report).map(r => ROLE_LABELS[r] || r).join(' + ') : form?.title,
+                    isReports && reportPeriodOf(report),
+                    scopeLabel,
+                  ].filter(Boolean).join(', ')}
+                </p>
               </div>
+              <p className="shrink-0 text-right">
+                <span className="block text-3xl font-bold leading-none tabular-nums text-[#02075D]">{totalSubmissions}</span>
+                <span className="mt-1 block text-xs leading-none text-[#475069]">submissions</span>
+              </p>
             </div>
 
             {totalSubmissions === 0 ? (
@@ -793,7 +767,7 @@ const Consolidation = () => {
                 This {isReports ? 'report' : 'form'} has no answers that can be consolidated.
               </div>
             ) : (
-              <div className="space-y-3 sm:space-y-4">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4 2xl:grid-cols-3">
                 {questionBlocks}
               </div>
             )}

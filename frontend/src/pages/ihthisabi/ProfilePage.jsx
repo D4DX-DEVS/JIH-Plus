@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react'
+import PageHeader from '../../components/ihthisabi/PageHeader'
 import { useAuth } from '../../contexts/ihthisabi/AuthContext'
 import { api } from '../../utils/ihthisabi/api'
 import { User, Copy, Check, Calendar, MapPin, Shield, Mail, Phone, Loader2, CheckCircle2, XCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import ProfilePhotoCard from '../../components/ihthisabi/ProfilePhotoCard'
+
+const ROLE_LABEL = { admin: 'Admin', rukn: 'Rukn', unitAdmin: 'Unit admin', districtAdmin: 'District admin', mekhalaNazim: 'Mekhala nazim' }
 
 const ProfilePage = () => {
   const { user: authUser } = useAuth()
@@ -114,7 +117,7 @@ const ProfilePage = () => {
 
   if (loading) {
     return (
-      <div className="max-w-2xl mx-auto py-4 sm:py-8 px-4">
+      <div className="ih-page-shell">
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 flex items-center justify-center">
           <Loader2 className="w-6 h-6 text-primary animate-spin mr-3" />
           <span className="text-gray-600">Loading profile...</span>
@@ -126,50 +129,30 @@ const ProfilePage = () => {
   const isAdmin = user?.role === 'admin' || user?.isAdmin
 
   return (
-    <div className="ih-profile-compact max-w-3xl mx-auto px-0 sm:px-4 py-1 sm:py-6">
-      {/* Profile Header */}
-      <div className="bg-white rounded-lg sm:rounded-xl shadow-sm border border-gray-100 overflow-hidden mb-3 sm:mb-4">
-        <div className="bg-primary/5 px-3 sm:px-6 py-2 sm:py-4">
-          <div className="flex flex-col sm:flex-row items-center sm:items-center justify-between gap-2 sm:gap-3">
-            <div className="hidden lg:block text-center sm:text-left">
-              <h1 className="hidden lg:block text-base sm:text-2xl font-semibold text-gray-900">
-                {user?.name || user?.username || 'User'}
-              </h1>
-            </div>
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-center sm:justify-end">
-              <span className={`inline-flex items-center px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-medium ${
-                user?.isActive !== false
-                  ? 'bg-green-50 text-green-700 border border-green-200'
-                  : 'bg-red-50 text-red-700 border border-red-200'
-              }`}>
-                {user?.isActive !== false ? (
-                  <>
-                    <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 mr-1" />
-                    Active
-                  </>
-                ) : (
-                  <>
-                    <XCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5 mr-1" />
-                    Inactive
-                  </>
-                )}
-              </span>
-              <span className="inline-flex items-center px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-medium bg-primary/10 text-primary border border-primary/20 capitalize">
-                {user?.role || 'Member'}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
+    <div className="ih-profile-compact ih-page-shell">
+      <PageHeader
+        title={user?.name || user?.username || 'User'}
+        onPhone="title"
+        subtitle={ROLE_LABEL[user?.role] || user?.role || 'Member'}
+        aside={
+          <span className={`inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold ${
+            user?.isActive !== false ? 'text-green-700' : 'text-red-700'
+          }`}>
+            {user?.isActive !== false
+              ? <><CheckCircle2 className="h-3.5 w-3.5" /> Active</>
+              : <><XCircle className="h-3.5 w-3.5" /> Inactive</>}
+          </span>
+        }
+      />
 
       {/* Mandatory profile photo (RUKN ID holders only) */}
       <ProfilePhotoCard name={user?.name} />
 
       {/* Profile Details Card */}
-      <div className="bg-white rounded-lg sm:rounded-xl shadow-sm border border-gray-100 p-3 sm:p-6">
+      <div className="bg-white rounded-lg sm:rounded-xl shadow-sm border border-gray-100 p-3 sm:p-5">
         <h2 className="text-sm sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4 pb-2 sm:pb-3 border-b border-gray-100">Profile Information</h2>
 
-        <div className="ih-profile-details grid grid-cols-1 min-[360px]:grid-cols-2 gap-2 sm:gap-4">
+        <div className="ih-profile-details grid grid-cols-1 min-[360px]:grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 lg:gap-4 2xl:grid-cols-4">
           {/* RUKN ID / Admin ID */}
           {(user?.ruknId || user?.id) && (
             <div className="group bg-gradient-to-br from-gray-50 to-gray-100/50 rounded-lg sm:rounded-xl p-2.5 sm:p-4 border border-gray-200/50 hover:border-primary/30 hover:shadow-md transition-all">
