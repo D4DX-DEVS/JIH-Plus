@@ -26,7 +26,8 @@ import {
   ChevronDown,
   ChevronRight,
   ArrowLeftRight,
-  UserCog
+  UserCog,
+  IdCard
 } from 'lucide-react'
 
 const Layout = () => {
@@ -194,6 +195,7 @@ const Layout = () => {
         { name: 'Form Management', mobileName: 'Forms', href: '/ihthisabi/admin/form-management', icon: ClipboardList },
         { name: 'Report Management', mobileName: 'Reports', href: '/ihthisabi/admin/dynamic-forms', icon: FileText },
         { name: 'Mekhala Nazim', mobileName: 'Nazim', href: '/ihthisabi/admin/mekhala-nazims', icon: UserCog },
+        { name: 'Rukn Meet', mobileName: 'Meet', href: '/ihthisabi/admin/rukn-meet', icon: IdCard },
         {
           name: 'User Management',
           mobileName: 'Users',
@@ -380,6 +382,7 @@ const Layout = () => {
     '/ihthisabi/admin/abroad-members': 'Abroad Members',
     '/ihthisabi/admin/master-data': 'Master Data',
     '/ihthisabi/admin/mekhala-nazims': 'Mekhala Nazim',
+    '/ihthisabi/admin/rukn-meet': 'Rukn Meet',
     '/ihthisabi/admin/dynamic-forms': 'Report Management',
     '/ihthisabi/admin': 'Admin Dashboard',
     '/ihthisabi/mekhalanazim/reports': 'Submit Report',

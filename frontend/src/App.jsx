@@ -32,6 +32,7 @@ import ScopedReports from './pages/ihthisabi/ScopedReports';
 import ScopedReportSubmission from './pages/ihthisabi/ScopedReportSubmission';
 import MekhalaNazimManagement from './pages/ihthisabi/MekhalaNazimManagement';
 import MekhalaNazimMembers from './pages/ihthisabi/MekhalaNazimMembers';
+import RuknMeet from './pages/ihthisabi/RuknMeet';
 import AssignedReports from './pages/ihthisabi/AssignedReports';
 import IhthisabiHelpDeskPage from './pages/ihthisabi/HelpDeskPage';
 
@@ -500,6 +501,14 @@ const IhthisabiRoutes = () => {
           element={
             <ProtectedRoute allowedRoles={['admin']}>
               <MekhalaNazimManagement />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/rukn-meet"
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <RuknMeet />
             </ProtectedRoute>
           }
         />
