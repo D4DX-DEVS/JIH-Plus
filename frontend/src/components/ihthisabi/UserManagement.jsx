@@ -1008,6 +1008,7 @@ const UserManagement = () => {
           setShowUserProfileModal(false)
           setSelectedUserId(null)
         }}
+        onUpdated={() => fetchUsers(pagination.current)}
       />
 
       {/* Delete User Confirmation Modal */}

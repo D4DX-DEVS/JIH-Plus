@@ -660,6 +660,9 @@ router.put('/profile', protect, async (req, res) => {
       }
     });
 
+    // An abroad member's location comes from their abroad unit (set by admins)
+    if (req.user.isAbroad) ['district', 'area', 'unit', 'country'].forEach((key) => delete updates[key]);
+
     // Only allow updates for rukn users
     if (req.user.role !== 'rukn') {
       return res.status(403).json({
