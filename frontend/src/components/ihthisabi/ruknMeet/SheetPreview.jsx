@@ -18,7 +18,7 @@ const box = (x, y, w, h) => ({
   left: `${x / 60}%`, top: `${y / 90}%`, width: `${w / 60}%`, height: `${h / 90}%`
 })
 const PHOTO = box(2437, 3799, 1260, 1500)
-const AGENDA_QR = box(573.5, 7943.5, 780, 780)
+const AGENDA_QR = box(548.5, 7918.5, 830, 830)
 const PASS_QR = box(4574, 7393, 1000, 1000)
 const FIELD_X = 1390
 const FIELDS = [
