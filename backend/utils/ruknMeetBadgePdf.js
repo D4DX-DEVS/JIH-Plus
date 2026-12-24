@@ -14,6 +14,8 @@ const AGENDA_QR_TEXT = 'https://d4dx-storage.blr1.cdn.digitaloceanspaces.com/upl
 
 const ASSETS = path.join(__dirname, '..', 'assets', 'rukn-meet');
 const TEMPLATE = path.join(ASSETS, 'badge.jpg');
+// The same artwork without the photo box, for members with no photo.
+const TEMPLATE_NO_PHOTO = path.join(ASSETS, 'badge-no-photo.jpg');
 const LATIN_FONT = path.join(ASSETS, 'RobotoCondensed-Bold.woff');
 const MALAYALAM_FONT = path.join(ASSETS, 'NotoSansMalayalam-Regular.ttf');
 
@@ -131,10 +133,10 @@ const drawField = (doc, value, { baseline, right }) => {
   });
 };
 
-const drawBadge = (doc, template, member, photo, x, y) => {
+const drawBadge = (doc, templates, member, photo, x, y) => {
   doc.save();
   doc.translate(x, y).scale(U);
-  doc.image(template, 0, 0, { width: 6000, height: 9000 });
+  doc.image(photo ? templates.photo : templates.noPhoto, 0, 0, { width: 6000, height: 9000 });
   if (photo) {
     doc.save();
     doc.roundedRect(PHOTO.x, PHOTO.y, PHOTO.w, PHOTO.h, PHOTO.r).clip();
@@ -182,7 +184,7 @@ const writeBadgePdf = async (members, outPath, onProgress = () => {}) => {
   const written = pipeline(doc, fs.createWriteStream(outPath));
   written.catch(() => {}); // awaited at the end; don't crash the process first
 
-  const template = doc.openImage(TEMPLATE);
+  const templates = { photo: doc.openImage(TEMPLATE), noPhoto: doc.openImage(TEMPLATE_NO_PHOTO) };
   const photoFailures = [];
 
   for (let start = 0; start < members.length; start += PER_PAGE) {
@@ -202,7 +204,7 @@ const writeBadgePdf = async (members, outPath, onProgress = () => {}) => {
     drawCropMarks(doc);
     group.forEach((member, i) => {
       drawBadge(
-        doc, template, member, photos[i],
+        doc, templates, member, photos[i],
         MARGIN.x + (i % COLS) * (BADGE.w + GAP),
         MARGIN.y + Math.floor(i / COLS) * (BADGE.h + GAP)
       );

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react'
 import { QrCode } from 'lucide-react'
 import badgeArt from '../../../assets/ruknMeet/badge.webp'
+import badgeArtNoPhoto from '../../../assets/ruknMeet/badge-no-photo.webp'
 import { useRuknPhotos } from '../../../hooks/useRuknPhotos'
 import RuknPhoto from '../RuknPhoto'
 
@@ -40,12 +41,14 @@ const fieldStyle = ({ baseline, right }, text) => {
 }
 
 const Badge = ({ member, photoUrl, style }) => (
-  <div className="absolute overflow-hidden bg-cover" style={{ ...style, backgroundImage: `url(${badgeArt})`, containerType: 'inline-size' }}>
+  <div className="absolute overflow-hidden bg-cover" style={{ ...style, backgroundImage: `url(${member && !photoUrl ? badgeArtNoPhoto : badgeArt})`, containerType: 'inline-size' }}>
     {member && (
       <>
-        <div className="absolute overflow-hidden rounded-[14%/12%]" style={PHOTO}>
-          <RuknPhoto url={photoUrl} />
-        </div>
+        {photoUrl && (
+          <div className="absolute overflow-hidden rounded-[14%/12%]" style={PHOTO}>
+            <RuknPhoto url={photoUrl} />
+          </div>
+        )}
         {FIELDS.map((field) => {
           const text = field.text(member) || ''
           return (
