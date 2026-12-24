@@ -243,9 +243,9 @@ const BadgesTab = ({ options, onMarked, onOpenAttendance }) => {
                 </p>
               )}
               {selection.withoutPhoto > 0 && (
-                <p className="mt-2 flex items-start gap-1.5 text-sm text-amber-700">
-                  <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                  {plural(selection.withoutPhoto, 'member')} without a profile photo will have an empty photo box.
+                <p className="mt-2 flex items-start gap-1.5 text-sm text-gray-700">
+                  <IdCard className="mt-0.5 h-4 w-4 shrink-0" />
+                  {plural(selection.withoutPhoto, 'member')} without a profile photo will get the badge design with no photo box.
                 </p>
               )}
               {scope === 'all' && options.withoutId > 0 && (
@@ -290,7 +290,7 @@ const BadgesTab = ({ options, onMarked, onOpenAttendance }) => {
           {job?.status === 'completed' && job.photoFailures.length > 0 && (
             <div role="alert" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
               <p className="font-semibold">
-                The photo of {plural(job.photoFailures.length, 'member')} could not be loaded, so their photo box is empty.
+                The photo of {plural(job.photoFailures.length, 'member')} could not be loaded, so their badge has no photo.
                 Generate their badges again:
               </p>
               <p className="mt-1 max-h-32 overflow-y-auto">
