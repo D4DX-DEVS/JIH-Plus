@@ -227,11 +227,11 @@ const BadgesTab = ({ options, onMarked, onOpenAttendance }) => {
             <div>
               <p className="text-2xl font-bold leading-tight tracking-tight text-gray-900 sm:text-3xl">
                 {badgeCount
-                  ? `${plural(badgeCount, 'badge')} on ${plural(Math.ceil(badgeCount / BADGES_PER_PAGE), 'A3 page')}`
+                  ? `${plural(badgeCount, 'badge')} on ${plural(Math.ceil(badgeCount / BADGES_PER_PAGE), 'A3 Express sheet')}`
                   : 'No badges to generate'}
               </p>
               <p className="mt-1 text-sm text-gray-500">
-                Print at 100% (actual size). Each badge is 91 × 136.5 mm.
+                Print at 100% (actual size), centred on the sheet. Each badge is 10 × 15 cm.
               </p>
               {selection.count > badgeCount && (
                 <p className="mt-2 flex items-start gap-1.5 text-sm text-gray-700">
