@@ -10,7 +10,8 @@ const sharp = require('sharp');
 // What the "FOR AGENDA" QR opens, the same on every badge.
 // It holds the PDF's own address, so it never expires, but the file must stay at
 // this address: to change the programme, upload the new PDF over the old one.
-const AGENDA_QR_TEXT = 'https://d4dx-storage.blr1.cdn.digitaloceanspaces.com/uploads/documents/test/Members%20Conference%20Program%202027.pdf';
+// %28 and %29 are the brackets in the file name; some phones cut a link at a bracket.
+const AGENDA_QR_TEXT = 'https://d4dx-storage.blr1.cdn.digitaloceanspaces.com/uploads/documents/test/Members%20Conference%20Program%202027%20%281%29.pdf';
 
 const ASSETS = path.join(__dirname, '..', 'assets', 'rukn-meet');
 const TEMPLATE = path.join(ASSETS, 'badge.jpg');
@@ -25,12 +26,13 @@ const COLS = 3;
 const ROWS = 3;
 const PER_PAGE = COLS * ROWS;
 // The template is 100 x 150 mm. Nine at that size need 300 x 450 mm, more than
-// an A3 sheet (297 x 420), so each badge prints at 90%: 90 x 135 mm.
-const BADGE = { w: 90 * MM, h: 135 * MM };
-const GAP = 2 * MM;
+// an A3 sheet (297 x 420), so each badge prints at 91%: 91 x 136.5 mm. Badges
+// touch, so one cut separates two. The height is what limits the size: it leaves
+// 5.25 mm at the top and bottom, about the edge most printers cannot print on.
+const BADGE = { w: 91 * MM, h: 136.5 * MM };
 const MARGIN = {
-  x: (PAGE.w - COLS * BADGE.w - (COLS - 1) * GAP) / 2,
-  y: (PAGE.h - ROWS * BADGE.h - (ROWS - 1) * GAP) / 2
+  x: (PAGE.w - COLS * BADGE.w) / 2,
+  y: (PAGE.h - ROWS * BADGE.h) / 2
 };
 
 // Positions below are in the template artwork's own pixels (6000 x 9000).
@@ -153,19 +155,15 @@ const drawBadge = (doc, templates, member, photo, x, y) => {
 const drawCropMarks = (doc) => {
   const gapToBadge = 1 * MM;
   const length = 3 * MM;
-  for (let i = 0; i < COLS; i += 1) {
-    const left = MARGIN.x + i * (BADGE.w + GAP);
-    [left, left + BADGE.w].forEach((x) => {
-      doc.moveTo(x, MARGIN.y - gapToBadge - length).lineTo(x, MARGIN.y - gapToBadge);
-      doc.moveTo(x, PAGE.h - MARGIN.y + gapToBadge).lineTo(x, PAGE.h - MARGIN.y + gapToBadge + length);
-    });
+  for (let i = 0; i <= COLS; i += 1) {
+    const x = MARGIN.x + i * BADGE.w;
+    doc.moveTo(x, MARGIN.y - gapToBadge - length).lineTo(x, MARGIN.y - gapToBadge);
+    doc.moveTo(x, PAGE.h - MARGIN.y + gapToBadge).lineTo(x, PAGE.h - MARGIN.y + gapToBadge + length);
   }
-  for (let i = 0; i < ROWS; i += 1) {
-    const top = MARGIN.y + i * (BADGE.h + GAP);
-    [top, top + BADGE.h].forEach((y) => {
-      doc.moveTo(MARGIN.x - gapToBadge - length, y).lineTo(MARGIN.x - gapToBadge, y);
-      doc.moveTo(PAGE.w - MARGIN.x + gapToBadge, y).lineTo(PAGE.w - MARGIN.x + gapToBadge + length, y);
-    });
+  for (let i = 0; i <= ROWS; i += 1) {
+    const y = MARGIN.y + i * BADGE.h;
+    doc.moveTo(MARGIN.x - gapToBadge - length, y).lineTo(MARGIN.x - gapToBadge, y);
+    doc.moveTo(PAGE.w - MARGIN.x + gapToBadge, y).lineTo(PAGE.w - MARGIN.x + gapToBadge + length, y);
   }
   doc.lineWidth(0.4).stroke('#000000');
 };
@@ -205,8 +203,8 @@ const writeBadgePdf = async (members, outPath, onProgress = () => {}) => {
     group.forEach((member, i) => {
       drawBadge(
         doc, templates, member, photos[i],
-        MARGIN.x + (i % COLS) * (BADGE.w + GAP),
-        MARGIN.y + Math.floor(i / COLS) * (BADGE.h + GAP)
+        MARGIN.x + (i % COLS) * BADGE.w,
+        MARGIN.y + Math.floor(i / COLS) * BADGE.h
       );
     });
     onProgress(start + group.length);
