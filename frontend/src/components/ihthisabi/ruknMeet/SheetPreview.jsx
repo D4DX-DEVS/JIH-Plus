@@ -6,27 +6,27 @@ import { useRuknPhotos } from '../../../hooks/useRuknPhotos'
 import RuknPhoto from '../RuknPhoto'
 
 // What page 1 of the badge file looks like. Sizes follow the PDF writer
-// (backend utils/ruknMeetBadgePdf.js): an A3 sheet in mm, and badge positions in
+// (backend utils/ruknMeetBadgePdf.js): a 300 x 450 mm sheet, and badge positions in
 // the artwork's own 6000 x 9000 pixels.
-const SHEET = { w: 297, h: 420 }
+const SHEET = { w: 300, h: 450 }
 const SLOTS = Array.from({ length: 9 }, (_, i) => ({
-  left: `${((12 + (i % 3) * 91) / SHEET.w) * 100}%`,
-  top: `${((5.25 + Math.floor(i / 3) * 136.5) / SHEET.h) * 100}%`,
-  width: `${(91 / SHEET.w) * 100}%`,
-  height: `${(136.5 / SHEET.h) * 100}%`,
+  left: `${(((i % 3) * 100) / SHEET.w) * 100}%`,
+  top: `${((Math.floor(i / 3) * 150) / SHEET.h) * 100}%`,
+  width: `${(100 / SHEET.w) * 100}%`,
+  height: `${(150 / SHEET.h) * 100}%`,
 }))
 const box = (x, y, w, h) => ({
   left: `${x / 60}%`, top: `${y / 90}%`, width: `${w / 60}%`, height: `${h / 90}%`
 })
 const PHOTO = box(2437, 3799, 1260, 1500)
-const AGENDA_QR = box(548.5, 7918.5, 830, 830)
-const PASS_QR = box(4574, 7393, 1000, 1000)
+const AGENDA_QR = box(854.5, 7702.5, 830, 830)
+const PASS_QR = box(4260, 7138, 1000, 1000)
 const FIELD_X = 1390
 const FIELDS = [
   { baseline: 5778, right: 5550, text: (m) => m.name },
-  { baseline: 6389, right: 5550, text: (m) => m.unit || m.area },
-  { baseline: 6999, right: 5550, text: (m) => m.district },
-  { baseline: 7606, right: 3745, text: (m) => m.ruknId },
+  { baseline: 6288, right: 5550, text: (m) => m.unit || m.area },
+  { baseline: 6795, right: 5550, text: (m) => m.district },
+  { baseline: 7302, right: 3745, text: (m) => m.ruknId },
 ]
 
 // Long names shrink to the line, as they do in print.
@@ -78,7 +78,7 @@ const SheetPreview = ({ members, count, loading }) => {
         <h2 className="text-sm font-semibold text-gray-900">
           {count ? `Page 1 of ${pages.toLocaleString('en-IN')}` : 'Print preview'}
         </h2>
-        <p className="text-xs text-gray-600">A3, 9 badges a page</p>
+        <p className="text-xs text-gray-600">A3 Express, 9 badges a page</p>
       </div>
       <div
         className="relative mx-auto w-full max-w-[560px] overflow-hidden bg-white shadow-[0_1px_2px_rgba(2,7,93,0.18),0_14px_32px_-12px_rgba(2,7,93,0.35)]"
