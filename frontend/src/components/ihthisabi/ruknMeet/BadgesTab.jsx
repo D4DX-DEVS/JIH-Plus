@@ -231,7 +231,7 @@ const BadgesTab = ({ options, onMarked, onOpenAttendance }) => {
                   : 'No badges to generate'}
               </p>
               <p className="mt-1 text-sm text-gray-500">
-                Print at 100% (actual size). Each badge is 90 × 135 mm.
+                Print at 100% (actual size). Each badge is 91 × 136.5 mm.
               </p>
               {selection.count > badgeCount && (
                 <p className="mt-2 flex items-start gap-1.5 text-sm text-gray-700">

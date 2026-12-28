@@ -10,10 +10,10 @@ import RuknPhoto from '../RuknPhoto'
 // the artwork's own 6000 x 9000 pixels.
 const SHEET = { w: 297, h: 420 }
 const SLOTS = Array.from({ length: 9 }, (_, i) => ({
-  left: `${((11.5 + (i % 3) * 92) / SHEET.w) * 100}%`,
-  top: `${((5.5 + Math.floor(i / 3) * 137) / SHEET.h) * 100}%`,
-  width: `${(90 / SHEET.w) * 100}%`,
-  height: `${(135 / SHEET.h) * 100}%`,
+  left: `${((12 + (i % 3) * 91) / SHEET.w) * 100}%`,
+  top: `${((5.25 + Math.floor(i / 3) * 136.5) / SHEET.h) * 100}%`,
+  width: `${(91 / SHEET.w) * 100}%`,
+  height: `${(136.5 / SHEET.h) * 100}%`,
 }))
 const box = (x, y, w, h) => ({
   left: `${x / 60}%`, top: `${y / 90}%`, width: `${w / 60}%`, height: `${h / 90}%`
