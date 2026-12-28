@@ -5,7 +5,7 @@ const PDFDocument = require('pdfkit');
 const QRCode = require('qrcode');
 const sharp = require('sharp');
 
-// Rukn Meet entry passes as a print-ready PDF: A3 portrait, 9 badges a page.
+// Rukn Meet entry passes as a print-ready PDF: 30 x 45 cm portrait, 9 badges a page.
 
 // What the "FOR AGENDA" QR opens, the same on every badge.
 // It holds the PDF's own address, so it never expires, but the file must stay at
@@ -21,33 +21,28 @@ const LATIN_FONT = path.join(ASSETS, 'RobotoCondensed-Bold.woff');
 const MALAYALAM_FONT = path.join(ASSETS, 'NotoSansMalayalam-Regular.ttf');
 
 const MM = 72 / 25.4;
-const PAGE = { w: 297 * MM, h: 420 * MM };
 const COLS = 3;
 const ROWS = 3;
 const PER_PAGE = COLS * ROWS;
-// The template is 100 x 150 mm. Nine at that size need 300 x 450 mm, more than
-// an A3 sheet (297 x 420), so each badge prints at 91%: 91 x 136.5 mm. Badges
-// touch, so one cut separates two. The height is what limits the size: it leaves
-// 5.25 mm at the top and bottom, about the edge most printers cannot print on.
-const BADGE = { w: 91 * MM, h: 136.5 * MM };
-const MARGIN = {
-  x: (PAGE.w - COLS * BADGE.w) / 2,
-  y: (PAGE.h - ROWS * BADGE.h) / 2
-};
+// Badges print at the template's own size, 10 x 15 cm. The page is exactly nine of
+// them, 30 x 45 cm with no border, for printing at 100% on an A3 Express sheet
+// (about 12 x 18 in). Plain A3 (29.7 x 42 cm) is too small.
+const BADGE = { w: 100 * MM, h: 150 * MM };
+const PAGE = { w: COLS * BADGE.w, h: ROWS * BADGE.h };
 
 // Positions below are in the template artwork's own pixels (6000 x 9000).
 const U = BADGE.w / 6000;
 const PHOTO = { x: 2437, y: 3799, w: 1260, h: 1500, r: 190 };
 // `level` is the QR's error correction: higher survives more wear, lower keeps
 // the squares of the small agenda QR big enough to scan.
-const AGENDA_QR = { cx: 963.5, cy: 8333.5, size: 830, level: 'L' };
-const PASS_QR = { cx: 5074, cy: 7893, size: 1000, level: 'Q' };
+const AGENDA_QR = { cx: 1269.5, cy: 8117.5, size: 830, level: 'L' };
+const PASS_QR = { cx: 4760, cy: 7638, size: 1000, level: 'Q' };
 const FIELD_X = 1390;
 const FIELDS = [
   { key: 'name', baseline: 5778, right: 5550 },
-  { key: 'place', baseline: 6389, right: 5550 },
-  { key: 'district', baseline: 6999, right: 5550 },
-  { key: 'ruknId', baseline: 7606, right: 3745 }
+  { key: 'place', baseline: 6288, right: 5550 },
+  { key: 'district', baseline: 6795, right: 5550 },
+  { key: 'ruknId', baseline: 7302, right: 3745 }
 ];
 const FIELD_SIZE = 320;
 const INK = '#0b1a4a';
@@ -56,7 +51,7 @@ const PHOTO_TIMEOUT_MS = 15000;
 const PHOTO_TRIES = 3;
 const MAX_UNWRITTEN_BYTES = 8 * 1024 * 1024;
 
-// The photo cropped to the badge's box at ~350 dpi. Stored photos are up to
+// The photo cropped to the badge's box at ~310 dpi. Stored photos are up to
 // 800 x 800, which would make an all-members file several times larger.
 const loadPhoto = async (url) => {
   let lastError;
@@ -151,23 +146,6 @@ const drawBadge = (doc, templates, member, photo, x, y) => {
   doc.restore();
 };
 
-// Short cutting guides in the page margin, in line with every badge edge.
-const drawCropMarks = (doc) => {
-  const gapToBadge = 1 * MM;
-  const length = 3 * MM;
-  for (let i = 0; i <= COLS; i += 1) {
-    const x = MARGIN.x + i * BADGE.w;
-    doc.moveTo(x, MARGIN.y - gapToBadge - length).lineTo(x, MARGIN.y - gapToBadge);
-    doc.moveTo(x, PAGE.h - MARGIN.y + gapToBadge).lineTo(x, PAGE.h - MARGIN.y + gapToBadge + length);
-  }
-  for (let i = 0; i <= ROWS; i += 1) {
-    const y = MARGIN.y + i * BADGE.h;
-    doc.moveTo(MARGIN.x - gapToBadge - length, y).lineTo(MARGIN.x - gapToBadge, y);
-    doc.moveTo(PAGE.w - MARGIN.x + gapToBadge, y).lineTo(PAGE.w - MARGIN.x + gapToBadge + length, y);
-  }
-  doc.lineWidth(0.4).stroke('#000000');
-};
-
 // Writes the badges to `outPath` in the order given. Members are
 // { ruknId, name, place, district, photoUrl, code }. Pages go to disk as they
 // are drawn, so memory stays flat however many members there are.
@@ -199,12 +177,11 @@ const writeBadgePdf = async (members, outPath, onProgress = () => {}) => {
     }));
 
     doc.addPage();
-    drawCropMarks(doc);
     group.forEach((member, i) => {
       drawBadge(
         doc, templates, member, photos[i],
-        MARGIN.x + (i % COLS) * BADGE.w,
-        MARGIN.y + Math.floor(i / COLS) * BADGE.h
+        (i % COLS) * BADGE.w,
+        Math.floor(i / COLS) * BADGE.h
       );
     });
     onProgress(start + group.length);
