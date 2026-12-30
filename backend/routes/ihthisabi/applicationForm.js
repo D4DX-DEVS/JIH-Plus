@@ -90,7 +90,9 @@ router.get('/:id', async (req, res) => {
     if (!form) {
       return res.status(404).json({ success: false, message: 'Form not found' });
     }
-    res.json({ success: true, data: form });
+    // The editor locks a published form that has been answered, as PUT below refuses it.
+    const submissionCount = await Submission.countDocuments({ dynamicFormId: form._id });
+    res.json({ success: true, data: { ...form, submissionCount } });
   } catch (error) {
     console.error('Error fetching form:', error);
     res.status(500).json({ success: false, message: 'Failed to fetch form' });
