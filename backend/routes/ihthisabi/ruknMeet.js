@@ -49,7 +49,8 @@ const toMember = (user) => ({
   name: placeName(user.name),
   district: placeName(user.district),
   area: placeName(user.area),
-  unit: placeName(user.unit)
+  unit: placeName(user.unit),
+  addedAt: user.createdAt
 });
 
 const HAS_ID = { ruknId: { $nin: [null, ''] } };
@@ -57,7 +58,7 @@ const ACTIVE = { role: 'rukn', isActive: { $ne: false } };
 
 const loadMembers = async (query) => {
   const users = await User.find({ ...query, ...HAS_ID })
-    .select('ruknId name district area unit')
+    .select('ruknId name district area unit createdAt')
     .lean();
   return users.map(toMember).sort(byPlaceAndName);
 };
@@ -194,22 +195,55 @@ router.get('/options', async (req, res) => {
   }
 });
 
+// @desc    Every active member in print order, for ticking the ones to print
+// @route   GET /api/ihthisabi/rukn-meet/members
+//          -> { members: [{ ruknId, name, district, area, unit, addedAt, attendance, hasBadge, hasPhoto }] }
+router.get('/members', async (req, res) => {
+  try {
+    const [members, passes, photoRuknIds] = await Promise.all([
+      loadMembers(ACTIVE),
+      RuknMeetPass.find().select('ruknId hasBadge attendance checkInAt checkOutAt').lean(),
+      ProfilePhoto.distinct('ruknId')
+    ]);
+    const passByRuknId = new Map(passes.map((pass) => [pass.ruknId, pass]));
+    const withPhoto = new Set(photoRuknIds);
+    res.json({
+      success: true,
+      data: {
+        members: members.map((member) => {
+          const pass = passByRuknId.get(member.ruknId);
+          return {
+            ...member,
+            attendance: attendanceOf(pass),
+            hasBadge: stageOf(pass) !== 'noBadge',
+            hasPhoto: withPhoto.has(member.ruknId)
+          };
+        })
+      }
+    });
+  } catch (error) {
+    serverError(res, 'load the members', error);
+  }
+});
+
 // @desc    Start a badge PDF. Members marked absent or leave are left out.
 // @route   POST /api/ihthisabi/rukn-meet/badges
-//          { scope: all|district|area|unit|member, district, area, unit, ruknId }
+//          { scope: all|district|area|unit, district, area, unit }
+//          or { scope: member, ruknIds: [...] } (or a single ruknId)
 router.post('/badges', async (req, res) => {
   try {
-    const { scope, ruknId } = req.body || {};
+    const { scope, ruknId, ruknIds = [ruknId] } = req.body || {};
+    const chosenIds = [ruknIds].flat().filter(Boolean).map(String);
     const levels = Object.hasOwn(SCOPE_LEVELS, scope) ? SCOPE_LEVELS[scope] : null;
     if (!levels && scope !== 'member') {
       return res.status(400).json({ success: false, message: 'Choose which badges to download' });
     }
-    if (scope === 'member' && !ruknId) {
-      return res.status(400).json({ success: false, message: 'Choose a member' });
+    if (scope === 'member' && !chosenIds.length) {
+      return res.status(400).json({ success: false, message: 'Choose at least one member' });
     }
 
     const selected = scope === 'member'
-      ? await loadMembers({ $and: [ACTIVE, { ruknId: String(ruknId) }] })
+      ? await loadMembers({ $and: [ACTIVE, { ruknId: { $in: chosenIds } }] })
       : (await loadMembers(ACTIVE)).filter((member) => inPlace(member, req.body, levels));
     if (!selected.length) {
       return res.status(404).json({ success: false, message: 'No active members found for this selection' });
@@ -219,7 +253,7 @@ router.post('/badges', async (req, res) => {
     if (!members.length) {
       return res.status(409).json({
         success: false,
-        message: scope === 'member'
+        message: scope === 'member' && selected.length === 1
           ? `${selected[0].name} is marked ${ATTENDANCE_LABELS[blocked.get(selected[0].ruknId)]}, so no badge can be generated.`
           : 'Everyone in this selection is marked Absent or Leave, so there are no badges to generate.'
       });

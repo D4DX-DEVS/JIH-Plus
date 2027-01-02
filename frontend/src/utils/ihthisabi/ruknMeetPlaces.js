@@ -8,6 +8,12 @@ export const PLACE_LEVELS = [
 // '-' stands for "no area" / "no unit", as it does in the member records.
 export const placeValue = (node) => node.name || '-'
 
+// Whether a member is in the chosen place; levels not chosen do not count.
+// Different casings of a name are one place, as they are in the tree.
+export const isInPlace = (member, value) => PLACE_LEVELS.every(({ key }) => (
+  !value[key] || (member[key] || '-').toUpperCase() === value[key].toUpperCase()
+))
+
 // What can be chosen at `depth` (0 = district) given the levels above it.
 export const placeChoices = (options, value, depth) => {
   let node = options
